@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Hotel Dunamys{% endblock %}</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="sidebar">
+    <div class="text-center mb-4">
+        <img src="{{ url_for('static', filename='img/dunamys.svg') }}" alt="Logo Dunamys" class="sidebar-logo">
+        <h3 class="mt-2"></h3>
+    </div>
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_dashboard') }}">📊 Dashboard</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_reservas') }}">📅 Reservas</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_habitaciones') }}">🏨 Habitaciones</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_facturacion') }}">🧾 Facturación</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_reportes') }}">📈 Reportes</a>
+            </li>
+            <li class="nav-item mt-auto">
+                <a class="nav-link" href="{{ url_for('index') }}">🚪 Salir</a>
+            </li>
+        </ul>
+    </div>
+    <main class="content">
+        <div class="container-fluid">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

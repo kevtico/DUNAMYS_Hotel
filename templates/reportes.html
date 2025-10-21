@@ -1,0 +1,95 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Reportes - Gestión Dunamys{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Generación de Reportes</h1>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5>Seleccione los Criterios</h5>
+    </div>
+    <div class="card-body">
+        <form class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="reportType" class="form-label">Tipo de Reporte</label>
+                <select id="reportType" class="form-select form-select-lg">
+                    <option selected>1. Resumen de Ocupación</option>
+                    <option>2. Detalle de Ingresos por Servicios</option>
+                    <option>3. Historial de Reservas por Huésped</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="startDate" class="form-label">Fecha de Inicio</label>
+                <input type="date" class="form-control" id="startDate">
+            </div>
+            <div class="col-md-3">
+                <label for="endDate" class="form-label">Fecha de Fin</label>
+                <input type="date" class="form-control" id="endDate">
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100">Ver</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5>Resultados para: Resumen de Ocupación (Ejemplo)</h5>
+    </div>
+    <div class="card-body">
+        <div class="row text-center mb-4">
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded">
+                    <h6 class="text-muted">Noches Totales Vendidas</h6>
+                    <h2 class="display-6">152</h2>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded">
+                    <h6 class="text-muted">Tasa de Ocupación Promedio</h6>
+                    <h2 class="display-6">85%</h2>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3" style="background-color: #e3fcec;">
+                    <h6 class="text-muted">Ingresos por Alojamiento</h6>
+                    <h2 class="display-6">$12,500</h2>
+                </div>
+            </div>
+        </div>
+
+        <table class="table table-striped table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Habitaciones Ocupadas</th>
+                    <th>Habitaciones Disponibles</th>
+                    <th>Tasa de Ocupación del Día</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>2025-10-19</td>
+                    <td>22</td>
+                    <td>3</td>
+                    <td>88%</td>
+                </tr>
+                <tr>
+                    <td>2025-10-18</td>
+                    <td>20</td>
+                    <td>5</td>
+                    <td>80%</td>
+                </tr>
+                <tr>
+                    <td>2025-10-17</td>
+                    <td>24</td>
+                    <td>1</td>
+                    <td>96%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

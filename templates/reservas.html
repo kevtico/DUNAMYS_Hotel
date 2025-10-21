@@ -1,0 +1,48 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Reservas - Hotel Dunamys{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Gestión de Reservas</h1>
+        <button class="btn btn-primary">➕ Crear Nueva Reserva</button>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID Reserva</th>
+                        <th>Huésped</th>
+                        <th>Fecha Entrada</th>
+                        <th>Fecha Salida</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>101</td>
+                        <td>Juan Pérez</td>
+                        <td>2025-10-20</td>
+                        <td>2025-10-25</td>
+                        <td><span class="badge bg-success">Confirmada</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary">Ver</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>102</td>
+                        <td>Ana García</td>
+                        <td>2025-10-22</td>
+                        <td>2025-10-23</td>
+                        <td><span class="badge bg-warning text-dark">Check-in</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary">Ver</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

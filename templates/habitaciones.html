@@ -1,0 +1,39 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Habitaciones - Hotel Dunamys{% endblock %}
+
+{% block content %}
+    <h1 class="mb-4">Estado de Habitaciones</h1>
+    <div class="row">
+        <div class="col-md-3 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Habitación 101</h5>
+                    <p class="card-text">Tipo: Doble</p>
+                    <p><span class="badge bg-success">Disponible</span></p>
+                    <button class="btn btn-sm btn-primary">Hacer Check-in</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Habitación 102</h5>
+                    <p class="card-text">Tipo: Simple</p>
+                    <p><span class="badge bg-danger">Ocupada</span></p>
+                    <button class="btn btn-sm btn-warning">Hacer Check-out</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Habitación 201</h5>
+                    <p class="card-text">Tipo: Suite</p>
+                    <p><span class="badge bg-secondary">Mantenimiento</span></p>
+                    <button class="btn btn-sm btn-primary" disabled>Hacer Check-in</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

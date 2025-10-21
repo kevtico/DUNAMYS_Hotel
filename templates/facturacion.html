@@ -1,0 +1,31 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Facturación - Hotel Dunamys{% endblock %}
+
+{% block content %}
+    <h1 class="mb-4">Facturación</h1>
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">Buscar Reserva para Facturar</h5>
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" placeholder="Buscar por ID de reserva o nombre de huésped...">
+                <button class="btn btn-primary" type="button">Buscar</button>
+            </div>
+            <hr>
+            <h4>Detalle de Factura #F00123</h4>
+            <p><strong>Huésped:</strong> Juan Pérez</p>
+            <p><strong>Habitación:</strong> 101</p>
+            <table class="table">
+                <thead>
+                    <tr><th>Concepto</th><th>Total</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Estadía (5 noches)</td><td>$500.00</td></tr>
+                    <tr><td>Servicio a la habitación</td><td>$50.00</td></tr>
+                    <tr class="table-light"><td><strong>Total</strong></td><td><strong>$550.00</strong></td></tr>
+                </tbody>
+            </table>
+            <button class="btn btn-success">Registrar Pago</button>
+        </div>
+    </div>
+{% endblock %}

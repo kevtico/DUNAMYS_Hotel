@@ -1,0 +1,32 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Consultas - Hotel Dunamys{% endblock %}
+
+{% block content %}
+    <h1 class="mb-4">Consultas y Reportes</h1>
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">Filtrar Información</h5>
+            <form class="row g-3">
+                <div class="col-md-4">
+                    <label for="reportType" class="form-label">Tipo de Reporte</label>
+                    <select id="reportType" class="form-select">
+                        <option selected>Ocupación por fecha...</option>
+                        <option>Ingresos por periodo</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="startDate" class="form-label">Fecha Inicio</label>
+                    <input type="date" class="form-control" id="startDate">
+                </div>
+                <div class="col-md-3">
+                    <label for="endDate" class="form-label">Fecha Fin</label>
+                    <input type="date" class="form-control" id="endDate">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Generar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
