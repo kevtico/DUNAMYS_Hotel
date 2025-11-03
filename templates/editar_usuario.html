@@ -1,0 +1,40 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Editar Usuario - Hotel Dunamys{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Editar Usuario</h1>
+</div>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-info">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<form method="POST" action="{{ url_for('editar_usuario', usuario_id=usuario.usuario_id) }}">
+    <div class="mb-3">
+        <label for="nombre_usuario" class="form-label">Nombre de Usuario</label>
+        <input type="text" class="form-control" id="nombre_usuario" name="nombre_usuario" value="{{ usuario.nombre_usuario }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="contrasena" class="form-label">Nueva Contraseña (dejar en blanco para mantener la actual)</label>
+        <input type="password" class="form-control" id="contrasena" name="contrasena">
+    </div>
+    <div class="mb-3">
+        <label for="rol_id" class="form-label">Rol</label>
+        <select class="form-select" id="rol_id" name="rol_id" required>
+            {% for rol in roles %}
+                <option value="{{ rol.rol_id }}" {% if usuario.rol_id == rol.rol_id %}selected{% endif %}>
+                    {{ rol.nombre_rol }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Actualizar Usuario</button>
+    <a href="{{ url_for('gestion_usuarios') }}" class="btn btn-secondary">Cancelar</a>
+</form>
+{% endblock %}

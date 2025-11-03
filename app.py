@@ -24,6 +24,7 @@ class Roles(db.Model):
     __tablename__ = 'Roles'
     rol_id = db.Column(db.Integer, primary_key=True)
     nombre_rol = db.Column(db.String(50), unique=True, nullable=False)
+    usuarios = db.relationship('Usuarios', backref='rol', lazy=True)
 
 class Usuarios(UserMixin, db.Model):
     __tablename__ = 'Usuarios'
@@ -101,6 +102,95 @@ def gestion_facturacion():
 @login_required
 def gestion_reportes():
     return render_template('reportes.html')
+
+@app.route('/gestion/usuarios')
+@login_required
+def gestion_usuarios():
+    usuarios = Usuarios.query.join(Roles).all()
+    return render_template('gestion_usuarios.html', usuarios=usuarios)
+
+@app.route('/gestion/usuarios/crear', methods=['GET', 'POST'])
+@login_required
+def crear_usuario():
+    if request.method == 'POST':
+        nombre_usuario = request.form['nombre_usuario']
+        contrasena = request.form['contrasena']
+        rol_id = request.form['rol_id']
+        
+        # Check if user already exists
+        existing_user = Usuarios.query.filter_by(nombre_usuario=nombre_usuario).first()
+        if existing_user:
+            flash('El nombre de usuario ya existe. Por favor, elige otro.')
+            roles = Roles.query.all()
+            return render_template('crear_usuario.html', roles=roles)
+        
+        # Create new user with hashed password
+        hashed_password = generate_password_hash(contrasena)
+        nuevo_usuario = Usuarios(
+            nombre_usuario=nombre_usuario,
+            contrasena=hashed_password,
+            rol_id=rol_id
+        )
+        
+        try:
+            db.session.add(nuevo_usuario)
+            db.session.commit()
+            flash('Usuario creado exitosamente.')
+            return redirect(url_for('gestion_usuarios'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error al crear usuario: {str(e)}')
+            roles = Roles.query.all()
+            return render_template('crear_usuario.html', roles=roles)
+    
+    # GET request
+    roles = Roles.query.all()
+    return render_template('crear_usuario.html', roles=roles)
+
+@app.route('/gestion/usuarios/editar/<int:usuario_id>', methods=['GET', 'POST'])
+@login_required
+def editar_usuario(usuario_id):
+    usuario = Usuarios.query.get_or_404(usuario_id)
+    
+    if request.method == 'POST':
+        usuario.nombre_usuario = request.form['nombre_usuario']
+        usuario.rol_id = request.form['rol_id']
+        
+        # Only update password if a new one is provided
+        nueva_contrasena = request.form.get('contrasena')
+        if nueva_contrasena:
+            usuario.contrasena = generate_password_hash(nueva_contrasena)
+        
+        try:
+            db.session.commit()
+            flash('Usuario actualizado exitosamente.')
+            return redirect(url_for('gestion_usuarios'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error al actualizar usuario: {str(e)}')
+    
+    roles = Roles.query.all()
+    return render_template('editar_usuario.html', usuario=usuario, roles=roles)
+
+@app.route('/gestion/usuarios/eliminar/<int:usuario_id>', methods=['POST'])
+@login_required
+def eliminar_usuario(usuario_id):
+    usuario = Usuarios.query.get_or_404(usuario_id)
+    
+    # Prevent deleting yourself
+    if usuario.usuario_id == current_user.usuario_id:
+        flash('No puedes eliminar tu propio usuario.')
+        return redirect(url_for('gestion_usuarios'))
+    
+    try:
+        db.session.delete(usuario)
+        db.session.commit()
+        flash('Usuario eliminado exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al eliminar usuario: {str(e)}')
+    
+    return redirect(url_for('gestion_usuarios'))
 
 @app.route('/check_session')
 def check_session():
