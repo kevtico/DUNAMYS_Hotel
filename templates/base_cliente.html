@@ -11,11 +11,11 @@
 </head>
 <body style="display: block; background-color: white;"> {# Quitamos el flexbox del body para la vista del cliente #}
 
-    <nav class="navbar navbar-expand-lg bg-light shadow-sm">
+    <nav class="navbar navbar-expand-lg bg-dark shadow-sm" data-bs-theme="dark">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center" href="/">
+            <a class="navbar-brand" href="/">
             <img src="{{ url_for('static', filename='img/dunamys.svg') }}" alt="Logo Dunamys" class="d-inline-block align-text-top me-2 navbar-logo">
-            <b></b>
+            <b>Dunamys Hotel</b>
         </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
