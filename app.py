@@ -1,7 +1,8 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, current_user, login_required
 from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
 import pymysql
 
 app = Flask(__name__)
@@ -39,6 +40,21 @@ class Usuarios(UserMixin, db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     return Usuarios.query.get(int(user_id))
+
+# --- Decorador para Control de Acceso por Rol ---
+def role_required(*roles):
+    """Decorator to require specific roles for a route"""
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not current_user.is_authenticated:
+                return login_manager.unauthorized()
+            if current_user.rol and current_user.rol.nombre_rol not in roles:
+                flash('No tienes permisos para acceder a esta página.')
+                return redirect(url_for('gestion_dashboard'))
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
 
 # --- Rutas Públicas / Vista del Cliente ---
 
@@ -105,12 +121,14 @@ def gestion_reportes():
 
 @app.route('/gestion/usuarios')
 @login_required
+@role_required('Administrador')
 def gestion_usuarios():
     usuarios = Usuarios.query.join(Roles).all()
     return render_template('gestion_usuarios.html', usuarios=usuarios)
 
 @app.route('/gestion/usuarios/crear', methods=['GET', 'POST'])
 @login_required
+@role_required('Administrador')
 def crear_usuario():
     if request.method == 'POST':
         nombre_usuario = request.form['nombre_usuario']
@@ -149,6 +167,7 @@ def crear_usuario():
 
 @app.route('/gestion/usuarios/editar/<int:usuario_id>', methods=['GET', 'POST'])
 @login_required
+@role_required('Administrador')
 def editar_usuario(usuario_id):
     usuario = Usuarios.query.get_or_404(usuario_id)
     
@@ -174,6 +193,7 @@ def editar_usuario(usuario_id):
 
 @app.route('/gestion/usuarios/eliminar/<int:usuario_id>', methods=['POST'])
 @login_required
+@role_required('Administrador')
 def eliminar_usuario(usuario_id):
     usuario = Usuarios.query.get_or_404(usuario_id)
     
@@ -191,6 +211,88 @@ def eliminar_usuario(usuario_id):
         flash(f'Error al eliminar usuario: {str(e)}')
     
     return redirect(url_for('gestion_usuarios'))
+
+@app.route('/gestion/roles')
+@login_required
+@role_required('Administrador')
+def gestion_roles():
+    roles = Roles.query.all()
+    return render_template('gestion_roles.html', roles=roles)
+
+@app.route('/gestion/roles/permisos')
+@login_required
+@role_required('Administrador')
+def permisos_roles():
+    return render_template('permisos_roles.html')
+
+@app.route('/gestion/roles/crear', methods=['POST'])
+@login_required
+@role_required('Administrador')
+def crear_rol():
+    nombre_rol = request.form['nombre_rol']
+    
+    # Check if role already exists
+    existing_rol = Roles.query.filter_by(nombre_rol=nombre_rol).first()
+    if existing_rol:
+        flash('El rol ya existe.')
+        return redirect(url_for('gestion_roles'))
+    
+    nuevo_rol = Roles(nombre_rol=nombre_rol)
+    
+    try:
+        db.session.add(nuevo_rol)
+        db.session.commit()
+        flash('Rol creado exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al crear rol: {str(e)}')
+    
+    return redirect(url_for('gestion_roles'))
+
+@app.route('/gestion/roles/editar/<int:rol_id>', methods=['POST'])
+@login_required
+@role_required('Administrador')
+def editar_rol(rol_id):
+    rol = Roles.query.get_or_404(rol_id)
+    nombre_rol = request.form['nombre_rol']
+    
+    # Check if another role has this name
+    existing_rol = Roles.query.filter_by(nombre_rol=nombre_rol).first()
+    if existing_rol and existing_rol.rol_id != rol_id:
+        flash('Ya existe otro rol con ese nombre.')
+        return redirect(url_for('gestion_roles'))
+    
+    rol.nombre_rol = nombre_rol
+    
+    try:
+        db.session.commit()
+        flash('Rol actualizado exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al actualizar rol: {str(e)}')
+    
+    return redirect(url_for('gestion_roles'))
+
+@app.route('/gestion/roles/eliminar/<int:rol_id>', methods=['POST'])
+@login_required
+@role_required('Administrador')
+def eliminar_rol(rol_id):
+    rol = Roles.query.get_or_404(rol_id)
+    
+    # Check if role has users
+    if len(rol.usuarios) > 0:
+        flash('No se puede eliminar un rol que tiene usuarios asignados.')
+        return redirect(url_for('gestion_roles'))
+    
+    try:
+        db.session.delete(rol)
+        db.session.commit()
+        flash('Rol eliminado exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al eliminar rol: {str(e)}')
+    
+    return redirect(url_for('gestion_roles'))
 
 @app.route('/check_session')
 def check_session():
