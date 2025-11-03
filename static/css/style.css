@@ -153,7 +153,12 @@ body {
     color: var(--text-color) !important;
 }
 
+.transparent-navbar .navbar-brand,
+.transparent-navbar .nav-link {
+    color: #FFFFFF !important;
+}
+
 .transparent-navbar {
-    background-color: transparent !important;
+    background-color: rgba(0, 0, 0, 0.25) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
