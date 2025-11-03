@@ -10,7 +10,7 @@
 
 <div class="alert alert-info">
     <strong>ℹ️ Información:</strong> Los permisos están organizados por rol. Actualmente, el sistema utiliza el rol "Administrador" 
-    para acceder a funciones avanzadas. Puedes crear roles personalizados según tus necesidades.
+    para acceder a funciones avanzadas. Se pueden crear roles personalizados según las necesidades.
 </div>
 
 <div class="row">
@@ -104,7 +104,7 @@
         <h5>🛠️ Cómo implementar permisos personalizados</h5>
     </div>
     <div class="card-body">
-        <p>Para agregar control de permisos personalizado a cada página, utiliza el decorador <code>@role_required</code> en tus rutas:</p>
+        <p>Para agregar control de permisos personalizado a cada página, utilizae el decorador <code>@role_required</code> en tus rutas:</p>
         
         <pre class="bg-light p-3 rounded"><code>@app.route('/gestion/habitaciones')
 @login_required
@@ -114,15 +114,15 @@ def gestion_habitaciones():
 
         <p class="mt-3">Este decorador:</p>
         <ul>
-            <li>Verifica que el usuario esté autenticado</li>
-            <li>Comprueba que el rol del usuario esté en la lista permitida</li>
-            <li>Redirige al dashboard si no tiene permisos</li>
-            <li>Muestra un mensaje de error al usuario</li>
+            <li>Verificar que el usuario esté autenticado</li>
+            <li>Comprobar que el rol del usuario esté en la lista permitida</li>
+            <li>Redirigir al dashboard si no tiene permisos</li>
+            <li>Mostrar un mensaje de error al usuario</li>
         </ul>
 
         <div class="alert alert-warning mt-3">
-            <strong>⚠️ Importante:</strong> Recuerda aplicar el decorador <code>@role_required</code> a todas las rutas que 
-            desees proteger. Por defecto, solo las páginas de gestión de usuarios y roles están protegidas.
+            <strong>⚠️ Importante:</strong> Recordar aplicar el decorador <code>@role_required</code> a todas las rutas que 
+            se deseen proteger. Por defecto, solo las páginas de gestión de usuarios y roles están protegidas.
         </div>
     </div>
 </div>
