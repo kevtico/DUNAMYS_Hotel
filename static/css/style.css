@@ -5,6 +5,7 @@
     --light-gray: #f8f9fa;
     --text-color: #34495e;
     --sidebar-bg: #2c3e50;
+    --beige-navbar: #f0e68c; /* Added beige color */
 }
 
 body {
@@ -116,7 +117,7 @@ body {
     color: white;
     text-align: center;
     padding: 100px 20px;
-    background: url('https://source.unsplash.com/1600x900/?hotel,lobby') no-repeat center center;
+    background: url('/static/img/hero_background.jpg') no-repeat center center; /* Updated image path */
     background-size: cover;
     border-radius: 10px;
     overflow: hidden;
@@ -134,4 +135,9 @@ body {
 .hero-section .container {
     position: relative;
     z-index: 2;
+}
+
+.navbar-beige {
+    background-color: var(--beige-navbar) !important;
+    color: var(--text-color) !important; /* Adjust text color for contrast */
 }
