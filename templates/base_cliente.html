@@ -9,9 +9,9 @@
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body style="display: block; background-color: white;"> {# Quitamos el flexbox del body para la vista del cliente #}
+<body class="body-client" style="display: block; background-color: white;"> {# Quitamos el flexbox del body para la vista del cliente #}
 
-    <nav class="navbar navbar-expand-lg navbar-beige shadow-sm" data-bs-theme="light">
+    <nav class="navbar navbar-expand-lg transparent-navbar shadow-sm" data-bs-theme="dark">
         <div class="container">
             <a class="navbar-brand" href="/">
             <img src="{{ url_for('static', filename='img/dunamys.svg') }}" alt="Logo Dunamys" class="d-inline-block align-text-top me-2 navbar-logo">

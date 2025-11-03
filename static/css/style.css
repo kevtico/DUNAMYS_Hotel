@@ -15,6 +15,13 @@ body {
     background-color: #FAF9F6;
 }
 
+.body-client {
+    background-image: url('../img/fondo-general.jpg');
+    background-size: cover;
+    background-attachment: fixed;
+    background-position: center;
+}
+
 /* --- Estructura Principal --- */
 .sidebar {
     width: 260px;
@@ -144,4 +151,9 @@ body {
 .navbar-beige .navbar-brand,
 .navbar-beige .nav-link {
     color: var(--text-color) !important;
+}
+
+.transparent-navbar {
+    background-color: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
