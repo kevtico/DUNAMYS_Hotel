@@ -57,6 +57,7 @@ class Habitaciones(db.Model):
     habitacion_id = db.Column(db.Integer, primary_key=True)
     numero_habitacion = db.Column(db.String(10), unique=True, nullable=False)
     tipo = db.Column(db.String(50), nullable=False)
+    capacidad = db.Column(db.Integer, nullable=False, default=2)
     precio_noche = db.Column(db.Numeric(10, 2), nullable=False)
     estado = db.Column(db.String(50), nullable=False)
     descripcion = db.Column(db.Text)
@@ -115,10 +116,9 @@ def _parse_date(value: str):
         return None
 
 def _discount_rate_for_group(size: int) -> float:
-    if size >= 10:
-        return 0.15
+    # Nueva política: 5% de descuento para grupos de 5 o más
     if size >= 5:
-        return 0.10
+        return 0.05
     return 0.0
 
 @app.route('/disponibilidad')
@@ -206,6 +206,14 @@ def reservar():
 
     nights = (checkout - checkin).days
 
+    # Validar capacidad total de habitaciones seleccionadas
+    habitaciones_sel = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
+    capacidad_total = sum((h.capacidad or 0) for h in habitaciones_sel)
+    if capacidad_total < numero_huespedes:
+        faltantes = numero_huespedes - capacidad_total
+        flash(f'La capacidad seleccionada no cubre a todas las personas. Faltan {faltantes} cupos.')
+        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+
     # Crear/recuperar huésped por cédula o correo
     huesped = Huespedes.query.filter((Huespedes.cedula == cedula) | (Huespedes.correo_electronico == correo)).first()
     if not huesped:
@@ -235,7 +243,7 @@ def reservar():
     db.session.flush()
 
     total_sin_desc = 0
-    habitaciones = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
+    habitaciones = habitaciones_sel
     for hab in habitaciones:
         subtotal = float(hab.precio_noche) * nights
         total_sin_desc += subtotal

@@ -57,6 +57,7 @@
             <th></th>
             <th>Habitación</th>
             <th>Tipo</th>
+            <th>Capacidad</th>
             <th>Precio por noche</th>
             <th>Subtotal ({{ nights }} noches)</th>
           </tr>
@@ -69,6 +70,7 @@
             </td>
             <td><strong>{{ h.numero_habitacion }}</strong></td>
             <td>{{ h.tipo }}</td>
+            <td>{{ h.capacidad }}</td>
             <td>₡ {{ '%.2f'|format(h.precio_noche) }}</td>
             <td>₡ {{ '%.2f'|format(h.precio_noche * nights) }}</td>
           </tr>
@@ -110,6 +112,7 @@
     </div>
 
     <div class="d-flex gap-2 mt-3">
+      <div class="me-auto text-muted small">Debes cubrir a {{ numero_huespedes }} personas con la capacidad de las habitaciones seleccionadas.</div>
       <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Volver</a>
       <button type="submit" class="btn btn-primary">Confirmar Reserva</button>
     </div>
