@@ -121,6 +121,15 @@ def _discount_rate_for_group(size: int) -> float:
         return 0.05
     return 0.0
 
+def _reservation_totals(reserva: 'Reservas'):
+    """Compute totals for a reservation from Reservas_Habitaciones and group discount."""
+    items = Reservas_Habitaciones.query.filter_by(reserva_id=reserva.reserva_id).all()
+    total_sin = sum(float(i.subtotal or 0) for i in items)
+    rate = _discount_rate_for_group(reserva.numero_huespedes or 0)
+    descuento = round(total_sin * rate, 2)
+    total = round(total_sin - descuento, 2)
+    return total_sin, descuento, total, int(rate * 100)
+
 @app.route('/disponibilidad')
 def disponibilidad():
     checkin_str = request.args.get('checkin')
@@ -276,6 +285,71 @@ def reservar():
         db.session.rollback()
         flash(f'No se pudo completar la reserva: {str(e)}')
         return redirect(url_for('index'))
+
+
+# --- Mis Reservas (Cliente) ---
+
+@app.route('/mis-reservas', methods=['GET', 'POST'])
+def mis_reservas():
+    reservas = []
+    huesped = None
+    correo = ''
+    cedula = ''
+    if request.method == 'POST':
+        correo = request.form.get('correo')
+        cedula = request.form.get('cedula')
+        if not correo or not cedula:
+            flash('Debes ingresar correo y cédula para consultar tus reservas.')
+            return render_template('mis_reservas.html', reservas=reservas)
+        huesped = Huespedes.query.filter_by(correo_electronico=correo, cedula=cedula).first()
+        if not huesped:
+            flash('No encontramos un huésped con esos datos.')
+        else:
+            reservas = Reservas.query.filter_by(huesped_id=huesped.huesped_id).order_by(Reservas.reserva_id.desc()).all()
+    # Prepara datos de apoyo (totales y habitaciones) si hay reservas
+    data = []
+    for r in reservas:
+        items = Reservas_Habitaciones.query.filter_by(reserva_id=r.reserva_id).all()
+        hab_ids = [i.habitacion_id for i in items]
+        habs = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(hab_ids)).all() if hab_ids else []
+        total_sin, desc, total, rate = _reservation_totals(r)
+        data.append({
+            'reserva': r,
+            'habitaciones': habs,
+            'total_sin': total_sin,
+            'descuento': desc,
+            'total': total,
+            'rate': rate
+        })
+    return render_template('mis_reservas.html', reservas_data=data, correo=correo, cedula=cedula)
+
+@app.route('/mis-reservas/cancelar/<int:reserva_id>', methods=['POST'])
+def cancelar_reserva_cliente(reserva_id):
+    correo = request.form.get('correo')
+    cedula = request.form.get('cedula')
+    if not correo or not cedula:
+        flash('Faltan datos de verificación para cancelar la reserva.')
+        return redirect(url_for('mis_reservas'))
+    huesped = Huespedes.query.filter_by(correo_electronico=correo, cedula=cedula).first()
+    if not huesped:
+        flash('No se pudo verificar tu identidad para cancelar la reserva.')
+        return redirect(url_for('mis_reservas'))
+    reserva = Reservas.query.get_or_404(reserva_id)
+    if reserva.huesped_id != huesped.huesped_id:
+        flash('Esta reserva no pertenece a tu cuenta.')
+        return redirect(url_for('mis_reservas'))
+    # Regla simple: permitir cancelar solo si aún no ha iniciado
+    if reserva.fecha_entrada <= date.today():
+        flash('No es posible cancelar una reserva ya iniciada o pasada.')
+        return redirect(url_for('mis_reservas'))
+    try:
+        reserva.estado_reserva = 'Cancelada'
+        db.session.commit()
+        flash('Tu reserva ha sido cancelada.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'No se pudo cancelar la reserva: {str(e)}')
+    return redirect(url_for('mis_reservas'))
 
 # --- Rutas del Panel de Gestión / Vista del Personal ---
 

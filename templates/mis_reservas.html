@@ -1,0 +1,96 @@
+{% extends 'base_cliente.html' %}
+
+{% block title %}Mis Reservas - Dunamys Hotel{% endblock %}
+
+{% block content %}
+<h2>Mis Reservas</h2>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-info">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="post" action="{{ url_for('mis_reservas') }}" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label">Correo Electrónico</label>
+        <input type="email" class="form-control" name="correo" value="{{ correo or '' }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Cédula</label>
+        <input type="text" class="form-control" name="cedula" value="{{ cedula or '' }}" required>
+      </div>
+      <div class="col-md-4">
+        <button type="submit" class="btn btn-primary">Buscar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if reservas_data and reservas_data|length > 0 %}
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Entrada</th>
+        <th>Salida</th>
+        <th>Personas</th>
+        <th>Habitaciones</th>
+        <th>Estado</th>
+        <th>Total</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in reservas_data %}
+        {% set r = item.reserva %}
+        <tr>
+          <td>{{ r.reserva_id }}</td>
+          <td>{{ r.fecha_entrada }}</td>
+          <td>{{ r.fecha_salida }}</td>
+          <td>{{ r.numero_huespedes }}</td>
+          <td>
+            {% for h in item.habitaciones %}
+              <span class="badge text-bg-secondary me-1">#{{ h.numero_habitacion }} ({{ h.tipo }})</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% if r.estado_reserva == 'Cancelada' %}
+              <span class="badge text-bg-danger">Cancelada</span>
+            {% else %}
+              <span class="badge text-bg-success">{{ r.estado_reserva or 'Confirmada' }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="small text-muted">Antes: ₡ {{ '%.2f'|format(item.total_sin) }}</div>
+            {% if item.descuento and item.descuento > 0 %}
+              <div class="small text-success">Descuento ({{ item.rate }}%): −₡ {{ '%.2f'|format(item.descuento) }}</div>
+            {% endif %}
+            <strong>₡ {{ '%.2f'|format(item.total) }}</strong>
+          </td>
+          <td>
+            {% if r.estado_reserva != 'Cancelada' %}
+            <form method="post" action="{{ url_for('cancelar_reserva_cliente', reserva_id=r.reserva_id) }}" onsubmit="return confirm('¿Deseas cancelar esta reserva?');">
+              <input type="hidden" name="correo" value="{{ correo }}">
+              <input type="hidden" name="cedula" value="{{ cedula }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
+            </form>
+            {% else %}
+              <button class="btn btn-sm btn-outline-secondary" disabled>Cancelar</button>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif correo or cedula %}
+  <div class="alert alert-warning">No se encontraron reservas para los datos ingresados.</div>
+{% endif %}
+
+{% endblock %}
