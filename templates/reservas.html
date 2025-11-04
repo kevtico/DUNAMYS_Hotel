@@ -3,46 +3,81 @@
 {% block title %}Reservas - Hotel Dunamys{% endblock %}
 
 {% block content %}
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>Gestión de Reservas</h1>
-        <button class="btn btn-primary">➕ Crear Nueva Reserva</button>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h2">Gestión de Reservas</h1>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary" target="_blank">➕ Crear Nueva Reserva (público)</a>
+        </div>
     </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
     <div class="card">
         <div class="card-body">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>ID Reserva</th>
-                        <th>Huésped</th>
-                        <th>Fecha Entrada</th>
-                        <th>Fecha Salida</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>101</td>
-                        <td>Juan Pérez</td>
-                        <td>2025-10-20</td>
-                        <td>2025-10-25</td>
-                        <td><span class="badge bg-success">Confirmada</span></td>
-                        <td>
-                            <button class="btn btn-sm btn-secondary">Ver</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>102</td>
-                        <td>Ana García</td>
-                        <td>2025-10-22</td>
-                        <td>2025-10-23</td>
-                        <td><span class="badge bg-warning text-dark">Check-in</span></td>
-                        <td>
-                            <button class="btn btn-sm btn-secondary">Ver</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Huésped</th>
+                            <th>Entrada</th>
+                            <th>Salida</th>
+                            <th>Noches</th>
+                            <th>Personas</th>
+                            <th>Estado</th>
+                            <th>Total</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in reservas_data %}
+                            {% set r = item.reserva %}
+                            {% set huesped = item.huesped %}
+                            <tr>
+                                <td>{{ r.reserva_id }}</td>
+                                <td>
+                                    {% if huesped %}
+                                        {{ huesped.nombre }} {{ huesped.apellido1 }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>{{ r.fecha_entrada }}</td>
+                                <td>{{ r.fecha_salida }}</td>
+                                <td>{{ item.nights }}</td>
+                                <td>{{ r.numero_huespedes }}</td>
+                                <td>
+                                    {% set estado = r.estado_reserva or '-' %}
+                                    {% set badge = 'bg-success' if estado == 'Confirmada' else ('bg-warning text-dark' if estado in ['Check-in','En curso'] else ('bg-secondary' if estado == 'Check-out' else 'bg-dark')) %}
+                                    <span class="badge {{ badge }}">{{ estado }}</span>
+                                </td>
+                                <td>₡ {{ '%.2f'|format(item.total|float) }}</td>
+                                <td class="d-flex gap-2">
+                                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('gestion_reserva_detalle', reserva_id=r.reserva_id) }}">Ver</a>
+                                    <form method="post" action="{{ url_for('gestion_cancelar_reserva', reserva_id=r.reserva_id) }}">
+                                        <button class="btn btn-sm btn-outline-danger" {% if (r.estado_reserva == 'Cancelada') %}disabled{% endif %}>Cancelar</button>
+                                    </form>
+                                    <form method="post" action="{{ url_for('gestion_checkin_reserva', reserva_id=r.reserva_id) }}">
+                                        <button class="btn btn-sm btn-outline-primary" {% if (r.estado_reserva in ['Check-in','Check-out','Cancelada']) %}disabled{% endif %}>Check-in</button>
+                                    </form>
+                                    <form method="post" action="{{ url_for('gestion_checkout_reserva', reserva_id=r.reserva_id) }}">
+                                        <button class="btn btn-sm btn-outline-success" {% if (r.estado_reserva in ['Check-out','Cancelada']) %}disabled{% endif %}>Check-out</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 {% endblock %}
