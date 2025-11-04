@@ -40,7 +40,7 @@
                     <td>{{ h.numero_habitacion }}</td>
                     <td>{{ h.tipo }}</td>
                     <td>{{ h.capacidad }}</td>
-                    <td>₡ {{ '%.2f'|format(h.precio_noche|float) }}</td>
+                    <td>$ {{ '%.2f'|format(h.precio_noche|float) }}</td>
                     <td>
                         {% set badge = 'bg-success' if h.estado|lower == 'disponible' else 'bg-secondary' %}
                         <span class="badge {{ badge }}">{{ h.estado }}</span>

@@ -61,7 +61,7 @@
             <div>
               <strong>{{ h.numero_habitacion }}</strong> — {{ h.tipo }} (Capacidad: {{ h.capacidad }})
             </div>
-            <span>₡ {{ '%.2f'|format(h.precio_noche|float) }} x {{ nights }} noches</span>
+            <span>$ {{ '%.2f'|format(h.precio_noche|float) }} x {{ nights }} noches</span>
           </li>
           {% endfor %}
         </ul>
@@ -72,9 +72,9 @@
   <div class="card mt-3">
     <div class="card-header">Totales</div>
     <div class="card-body">
-      <p><strong>Total antes de descuento:</strong> ₡ {{ '%.2f'|format(total_sin_desc|float) }}</p>
-      <p><strong>Descuento ({{ rate }}%):</strong> − ₡ {{ '%.2f'|format(descuento|float) }}</p>
-      <h5><strong>Total:</strong> ₡ {{ '%.2f'|format(total_con_desc|float) }}</h5>
+      <p><strong>Total antes de descuento:</strong> $ {{ '%.2f'|format(total_sin_desc|float) }}</p>
+      <p><strong>Descuento ({{ rate }}%):</strong> − $ {{ '%.2f'|format(descuento|float) }}</p>
+      <h5><strong>Total:</strong> $ {{ '%.2f'|format(total_con_desc|float) }}</h5>
     </div>
   </div>
 

@@ -67,11 +67,11 @@
             {% endif %}
           </td>
           <td>
-            <div class="small text-muted">Antes: ₡ {{ '%.2f'|format(item.total_sin) }}</div>
+            <div class="small text-muted">Antes: $ {{ '%.2f'|format(item.total_sin) }}</div>
             {% if item.descuento and item.descuento > 0 %}
-              <div class="small text-success">Descuento ({{ item.rate }}%): −₡ {{ '%.2f'|format(item.descuento) }}</div>
+              <div class="small text-success">Descuento ({{ item.rate }}%): −$ {{ '%.2f'|format(item.descuento) }}</div>
             {% endif %}
-            <strong>₡ {{ '%.2f'|format(item.total) }}</strong>
+            <strong>$ {{ '%.2f'|format(item.total) }}</strong>
           </td>
           <td>
             {% if r.estado_reserva != 'Cancelada' %}

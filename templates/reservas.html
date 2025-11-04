@@ -59,9 +59,9 @@
                                     {% set estado = r.estado_reserva or '-' %}
                                     {% set badge = 'bg-success' if estado == 'Confirmada' else ('bg-warning text-dark' if estado in ['Check-in','En curso'] else ('bg-secondary' if estado == 'Check-out' else 'bg-dark')) %}
                                     <span class="badge {{ badge }}">{{ estado }}</span>
-                                </td>
-                                <td>₡ {{ '%.2f'|format(item.total|float) }}</td>
-                                <td class="d-flex gap-2">
+                </td>
+                <td>$ {{ '%.2f'|format(item.total|float) }}</td>
+                <td class="d-flex gap-2">
                                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('gestion_reserva_detalle', reserva_id=r.reserva_id) }}">Ver</a>
                                     <form method="post" action="{{ url_for('gestion_cancelar_reserva', reserva_id=r.reserva_id) }}">
                                         <button class="btn btn-sm btn-outline-danger" {% if (r.estado_reserva == 'Cancelada') %}disabled{% endif %}>Cancelar</button>

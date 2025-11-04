@@ -71,8 +71,8 @@
             <td><strong>{{ h.numero_habitacion }}</strong></td>
             <td>{{ h.tipo }}</td>
             <td>{{ h.capacidad }}</td>
-            <td>₡ {{ '%.2f'|format(h.precio_noche) }}</td>
-            <td>₡ {{ '%.2f'|format(h.precio_noche * nights) }}</td>
+            <td>$ {{ '%.2f'|format(h.precio_noche) }}</td>
+            <td>$ {{ '%.2f'|format(h.precio_noche * nights) }}</td>
           </tr>
           {% endfor %}
         </tbody>
