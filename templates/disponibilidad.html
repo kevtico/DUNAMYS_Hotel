@@ -1,0 +1,118 @@
+{% extends 'base_cliente.html' %}
+
+{% block title %}Disponibilidad - Dunamys Hotel{% endblock %}
+
+{% block content %}
+<h2>Disponibilidad</h2>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-warning">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Entrada</label>
+        <input type="date" class="form-control" value="{{ checkin }}" disabled>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Salida</label>
+        <input type="date" class="form-control" value="{{ checkout }}" disabled>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Noches</label>
+        <input type="text" class="form-control" value="{{ nights }}" disabled>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Personas</label>
+        <input type="number" class="form-control" value="{{ numero_huespedes }}" disabled>
+      </div>
+    </div>
+    {% if discount and discount > 0 %}
+    <div class="alert alert-success mt-3">
+      🎉 Descuento por grupo aplicado: {{ (discount*100)|round(0) }}%
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if habitaciones|length == 0 %}
+  <div class="alert alert-info">No hay habitaciones disponibles para las fechas seleccionadas.</div>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary">Nueva búsqueda</a>
+{% else %}
+  <form method="post" action="{{ url_for('reservar') }}">
+    <input type="hidden" name="checkin" value="{{ checkin }}">
+    <input type="hidden" name="checkout" value="{{ checkout }}">
+    <input type="hidden" name="numero_huespedes" value="{{ numero_huespedes }}">
+
+    <div class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Habitación</th>
+            <th>Tipo</th>
+            <th>Precio por noche</th>
+            <th>Subtotal ({{ nights }} noches)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in habitaciones %}
+          <tr>
+            <td style="width:48px">
+              <input class="form-check-input" type="checkbox" name="habitaciones" value="{{ h.habitacion_id }}">
+            </td>
+            <td><strong>{{ h.numero_habitacion }}</strong></td>
+            <td>{{ h.tipo }}</td>
+            <td>₡ {{ '%.2f'|format(h.precio_noche) }}</td>
+            <td>₡ {{ '%.2f'|format(h.precio_noche * nights) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-header">Datos del Huésped</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Nombre</label>
+            <input type="text" class="form-control" name="nombre" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Primer Apellido</label>
+            <input type="text" class="form-control" name="apellido1" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Segundo Apellido (opcional)</label>
+            <input type="text" class="form-control" name="apellido2">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Cédula</label>
+            <input type="text" class="form-control" name="cedula" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Teléfono</label>
+            <input type="text" class="form-control" name="telefono">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Correo Electrónico</label>
+            <input type="email" class="form-control" name="correo_electronico" required>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-3">
+      <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Volver</a>
+      <button type="submit" class="btn btn-primary">Confirmar Reserva</button>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}

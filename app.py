@@ -4,6 +4,8 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, curren
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 import pymysql
+from datetime import datetime, date
+from sqlalchemy import and_, or_
 
 app = Flask(__name__)
 
@@ -37,6 +39,50 @@ class Usuarios(UserMixin, db.Model):
     def get_id(self):
         return (self.usuario_id)
 
+# --- Modelos para Reservas del Cliente ---
+
+class Huespedes(db.Model):
+    __tablename__ = 'Huespedes'
+    huesped_id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False)
+    apellido1 = db.Column(db.String(100), nullable=False)
+    apellido2 = db.Column(db.String(100))
+    cedula = db.Column(db.String(50), unique=True, nullable=False)
+    telefono = db.Column(db.String(20))
+    correo_electronico = db.Column(db.String(255), unique=True, nullable=False)
+    fecha_creacion = db.Column(db.DateTime)
+
+class Habitaciones(db.Model):
+    __tablename__ = 'Habitaciones'
+    habitacion_id = db.Column(db.Integer, primary_key=True)
+    numero_habitacion = db.Column(db.String(10), unique=True, nullable=False)
+    tipo = db.Column(db.String(50), nullable=False)
+    precio_noche = db.Column(db.Numeric(10, 2), nullable=False)
+    estado = db.Column(db.String(50), nullable=False)
+    descripcion = db.Column(db.Text)
+
+class Reservas(db.Model):
+    __tablename__ = 'Reservas'
+    reserva_id = db.Column(db.Integer, primary_key=True)
+    huesped_id = db.Column(db.Integer, db.ForeignKey('Huespedes.huesped_id'))
+    fecha_entrada = db.Column(db.Date, nullable=False)
+    fecha_salida = db.Column(db.Date, nullable=False)
+    numero_huespedes = db.Column(db.Integer, nullable=False)
+    tipo_habitacion = db.Column(db.String(50))
+    estado_reserva = db.Column(db.String(50))
+    anticipo_pagado = db.Column(db.Boolean)
+    descuento_grupo = db.Column(db.Boolean)
+    fecha_creacion = db.Column(db.DateTime)
+
+class Reservas_Habitaciones(db.Model):
+    __tablename__ = 'Reservas_Habitaciones'
+    reserva_habitacion_id = db.Column(db.Integer, primary_key=True)
+    reserva_id = db.Column(db.Integer, db.ForeignKey('Reservas.reserva_id'))
+    habitacion_id = db.Column(db.Integer, db.ForeignKey('Habitaciones.habitacion_id'))
+    precio_por_noche = db.Column(db.Numeric(10, 2), nullable=False)
+    noches = db.Column(db.Integer, nullable=False, default=1)
+    subtotal = db.Column(db.Numeric(10, 2))
+
 @login_manager.user_loader
 def load_user(user_id):
     return Usuarios.query.get(int(user_id))
@@ -61,6 +107,167 @@ def role_required(*roles):
 @app.route('/')
 def index():
     return render_template('index.html')
+
+def _parse_date(value: str):
+    try:
+        return datetime.strptime(value, '%Y-%m-%d').date()
+    except Exception:
+        return None
+
+def _discount_rate_for_group(size: int) -> float:
+    if size >= 10:
+        return 0.15
+    if size >= 5:
+        return 0.10
+    return 0.0
+
+@app.route('/disponibilidad')
+def disponibilidad():
+    checkin_str = request.args.get('checkin')
+    checkout_str = request.args.get('checkout')
+    num_str = request.args.get('numero_huespedes')
+
+    checkin = _parse_date(checkin_str)
+    checkout = _parse_date(checkout_str)
+    try:
+        numero_huespedes = int(num_str) if num_str is not None else None
+    except ValueError:
+        numero_huespedes = None
+
+    errors = []
+    if not checkin or not checkout:
+        errors.append('Debes seleccionar fechas válidas.')
+    elif checkout <= checkin:
+        errors.append('La fecha de salida debe ser posterior a la de entrada.')
+    if not numero_huespedes or numero_huespedes < 1:
+        errors.append('Indica el número de personas (al menos 1).')
+
+    if errors:
+        for e in errors:
+            flash(e)
+        return redirect(url_for('index'))
+
+    nights = (checkout - checkin).days
+
+    # Habitaciones ocupadas en el rango solicitado
+    overlapping_room_ids = db.session.query(Reservas_Habitaciones.habitacion_id) \
+        .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
+        .filter(and_(Reservas.fecha_salida > checkin, Reservas.fecha_entrada < checkout))
+
+    disponibles = Habitaciones.query \
+        .filter(~Habitaciones.habitacion_id.in_(overlapping_room_ids)) \
+        .order_by(Habitaciones.tipo, Habitaciones.numero_habitacion) \
+        .all()
+
+    discount = _discount_rate_for_group(numero_huespedes)
+
+    return render_template(
+        'disponibilidad.html',
+        habitaciones=disponibles,
+        checkin=checkin,
+        checkout=checkout,
+        nights=nights,
+        numero_huespedes=numero_huespedes,
+        discount=discount
+    )
+
+@app.route('/reservar', methods=['POST'])
+def reservar():
+    # Datos de la búsqueda
+    checkin = _parse_date(request.form.get('checkin'))
+    checkout = _parse_date(request.form.get('checkout'))
+    try:
+        numero_huespedes = int(request.form.get('numero_huespedes', '0'))
+    except ValueError:
+        numero_huespedes = 0
+    habitaciones_ids = request.form.getlist('habitaciones')
+
+    # Datos del huésped
+    nombre = request.form.get('nombre')
+    apellido1 = request.form.get('apellido1')
+    apellido2 = request.form.get('apellido2')
+    cedula = request.form.get('cedula')
+    telefono = request.form.get('telefono')
+    correo = request.form.get('correo_electronico')
+
+    # Validaciones básicas
+    if not checkin or not checkout or checkout <= checkin:
+        flash('Rango de fechas inválido.')
+        return redirect(url_for('index'))
+    if numero_huespedes < 1:
+        flash('Número de personas inválido.')
+        return redirect(url_for('index'))
+    if not habitaciones_ids:
+        flash('Debes seleccionar al menos una habitación.')
+        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+    if not (nombre and apellido1 and cedula and correo):
+        flash('Por favor completa los datos obligatorios del huésped.')
+        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+
+    nights = (checkout - checkin).days
+
+    # Crear/recuperar huésped por cédula o correo
+    huesped = Huespedes.query.filter((Huespedes.cedula == cedula) | (Huespedes.correo_electronico == correo)).first()
+    if not huesped:
+        huesped = Huespedes(
+            nombre=nombre,
+            apellido1=apellido1,
+            apellido2=apellido2,
+            cedula=cedula,
+            telefono=telefono,
+            correo_electronico=correo,
+            fecha_creacion=datetime.utcnow()
+        )
+        db.session.add(huesped)
+        db.session.flush()
+
+    reserva = Reservas(
+        huesped_id=huesped.huesped_id,
+        fecha_entrada=checkin,
+        fecha_salida=checkout,
+        numero_huespedes=numero_huespedes,
+        estado_reserva='Confirmada',
+        anticipo_pagado=False,
+        descuento_grupo=_discount_rate_for_group(numero_huespedes) > 0,
+        fecha_creacion=datetime.utcnow()
+    )
+    db.session.add(reserva)
+    db.session.flush()
+
+    total_sin_desc = 0
+    habitaciones = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
+    for hab in habitaciones:
+        subtotal = float(hab.precio_noche) * nights
+        total_sin_desc += subtotal
+        db.session.add(Reservas_Habitaciones(
+            reserva_id=reserva.reserva_id,
+            habitacion_id=hab.habitacion_id,
+            precio_por_noche=hab.precio_noche,
+            noches=nights,
+            subtotal=subtotal
+        ))
+
+    rate = _discount_rate_for_group(numero_huespedes)
+    descuento = round(total_sin_desc * rate, 2)
+    total_con_desc = round(total_sin_desc - descuento, 2)
+
+    try:
+        db.session.commit()
+        return render_template(
+            'reserva_confirmacion.html',
+            reserva=reserva,
+            huesped=huesped,
+            habitaciones=habitaciones,
+            nights=nights,
+            total_sin_desc=total_sin_desc,
+            descuento=descuento,
+            total_con_desc=total_con_desc,
+            rate=int(rate*100)
+        )
+    except Exception as e:
+        db.session.rollback()
+        flash(f'No se pudo completar la reserva: {str(e)}')
+        return redirect(url_for('index'))
 
 # --- Rutas del Panel de Gestión / Vista del Personal ---
 
