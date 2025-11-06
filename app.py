@@ -389,12 +389,8 @@ def gestion_dashboard():
 
 @app.route('/gestion/reservas')
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_reservas():
-    # Protegido para roles de gestión
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para acceder a Reservas.')
-        return redirect(url_for('gestion_dashboard'))
-
     # Filtros simples (opcionales)
     estado = request.args.get('estado')
     q = Reservas.query
@@ -419,22 +415,15 @@ def gestion_reservas():
 
 @app.route('/gestion/habitaciones')
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista', 'Limpieza')
 def gestion_habitaciones():
-    # Protegido para roles de gestión
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para acceder a Habitaciones.')
-        return redirect(url_for('gestion_dashboard'))
-
     habitaciones = Habitaciones.query.order_by(Habitaciones.numero_habitacion.asc()).all()
     return render_template('habitaciones.html', habitaciones=habitaciones)
 
 @app.route('/gestion/habitaciones/crear', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente')
 def crear_habitacion():
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para crear habitaciones.')
-        return redirect(url_for('gestion_habitaciones'))
-
     numero_habitacion = request.form.get('numero_habitacion', '').strip()
     tipo = request.form.get('tipo', '').strip()
     capacidad = request.form.get('capacidad', '2')
@@ -477,11 +466,8 @@ def crear_habitacion():
 
 @app.route('/gestion/habitaciones/editar/<int:habitacion_id>', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente')
 def editar_habitacion(habitacion_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para editar habitaciones.')
-        return redirect(url_for('gestion_habitaciones'))
-
     hab = Habitaciones.query.get_or_404(habitacion_id)
     numero_habitacion = request.form.get('numero_habitacion', '').strip()
     tipo = request.form.get('tipo', '').strip()
@@ -522,11 +508,8 @@ def editar_habitacion(habitacion_id):
 
 @app.route('/gestion/habitaciones/eliminar/<int:habitacion_id>', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente')
 def eliminar_habitacion(habitacion_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para eliminar habitaciones.')
-        return redirect(url_for('gestion_habitaciones'))
-
     hab = Habitaciones.query.get_or_404(habitacion_id)
     try:
         db.session.delete(hab)
@@ -539,10 +522,8 @@ def eliminar_habitacion(habitacion_id):
 
 @app.route('/gestion/reservas/<int:reserva_id>')
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_reserva_detalle(reserva_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para ver detalles de reservas.')
-        return redirect(url_for('gestion_reservas'))
     r = Reservas.query.get_or_404(reserva_id)
     huesped = Huespedes.query.get(r.huesped_id) if r.huesped_id else None
     items = Reservas_Habitaciones.query.filter_by(reserva_id=r.reserva_id).all()
@@ -565,10 +546,8 @@ def gestion_reserva_detalle(reserva_id):
 
 @app.route('/gestion/reservas/cancelar/<int:reserva_id>', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente')
 def gestion_cancelar_reserva(reserva_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para cancelar reservas.')
-        return redirect(url_for('gestion_reservas'))
     r = Reservas.query.get_or_404(reserva_id)
     if r.fecha_entrada <= date.today():
         flash('No es posible cancelar una reserva ya iniciada o pasada.')
@@ -584,10 +563,8 @@ def gestion_cancelar_reserva(reserva_id):
 
 @app.route('/gestion/reservas/checkin/<int:reserva_id>', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_checkin_reserva(reserva_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para hacer check-in.')
-        return redirect(url_for('gestion_reservas'))
     r = Reservas.query.get_or_404(reserva_id)
     # Reglas simples
     if r.estado_reserva == 'Cancelada':
@@ -604,10 +581,8 @@ def gestion_checkin_reserva(reserva_id):
 
 @app.route('/gestion/reservas/checkout/<int:reserva_id>', methods=['POST'])
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_checkout_reserva(reserva_id):
-    if not (current_user.rol and current_user.rol.nombre_rol in ('Administrador', 'Recepcionista', 'Gerente')):
-        flash('No tienes permisos para hacer check-out.')
-        return redirect(url_for('gestion_reservas'))
     r = Reservas.query.get_or_404(reserva_id)
     if r.estado_reserva == 'Cancelada':
         flash('No se puede hacer check-out de una reserva cancelada.')
@@ -623,16 +598,19 @@ def gestion_checkout_reserva(reserva_id):
 
 @app.route('/gestion/consultas')
 @login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_consultas():
     return render_template('consultas.html')
 
 @app.route('/gestion/facturacion')
 @login_required
+@role_required('Administrador', 'Gerente')
 def gestion_facturacion():
     return render_template('facturacion.html')
 
 @app.route('/gestion/reportes')
 @login_required
+@role_required('Administrador', 'Gerente')
 def gestion_reportes():
     return render_template('reportes.html')
 

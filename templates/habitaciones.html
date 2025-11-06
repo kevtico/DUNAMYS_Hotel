@@ -5,7 +5,9 @@
 {% block content %}
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h1 class="h2">Habitaciones</h1>
+        {% if current_user.rol.nombre_rol in ['Administrador', 'Gerente'] %}
         <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#crearHabitacionModal">Añadir Habitación</button>
+        {% endif %}
     </div>
 
     {% with messages = get_flashed_messages() %}
@@ -47,10 +49,14 @@
                     </td>
                     <td class="text-truncate" style="max-width: 250px;">{{ h.descripcion or '-' }}</td>
                     <td>
+                        {% if current_user.rol.nombre_rol in ['Administrador', 'Gerente'] %}
                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editarHabitacionModal{{ h.habitacion_id }}">Editar</button>
                         <form method="post" action="{{ url_for('eliminar_habitacion', habitacion_id=h.habitacion_id) }}" style="display:inline-block;">
                             <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Eliminar habitación {{ h.numero_habitacion }}?')">Eliminar</button>
                         </form>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
                     </td>
                 </tr>
 

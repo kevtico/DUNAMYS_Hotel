@@ -63,9 +63,11 @@
                 <td>$ {{ '%.2f'|format(item.total|float) }}</td>
                 <td class="d-flex gap-2">
                                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('gestion_reserva_detalle', reserva_id=r.reserva_id) }}">Ver</a>
+                                    {% if current_user.rol.nombre_rol in ['Administrador', 'Gerente'] %}
                                     <form method="post" action="{{ url_for('gestion_cancelar_reserva', reserva_id=r.reserva_id) }}">
                                         <button class="btn btn-sm btn-outline-danger" {% if (r.estado_reserva == 'Cancelada') %}disabled{% endif %}>Cancelar</button>
                                     </form>
+                                    {% endif %}
                                     <form method="post" action="{{ url_for('gestion_checkin_reserva', reserva_id=r.reserva_id) }}">
                                         <button class="btn btn-sm btn-outline-primary" {% if (r.estado_reserva in ['Check-in','Check-out','Cancelada']) %}disabled{% endif %}>Check-in</button>
                                     </form>
