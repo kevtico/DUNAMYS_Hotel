@@ -1,0 +1,49 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Gestión de Usuarios - Hotel Dunamys{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Gestión de Usuarios</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('gestion_roles') }}" class="btn btn-sm btn-outline-info me-2">Gestionar Roles</a>
+        <a href="{{ url_for('crear_usuario') }}" class="btn btn-sm btn-outline-secondary">Añadir Usuario</a>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="table-responsive">
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre de Usuario</th>
+                <th>Rol</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for usuario in usuarios %}
+            <tr>
+                <td>{{ usuario.usuario_id }}</td>
+                <td>{{ usuario.nombre_usuario }}</td>
+                <td>{{ usuario.rol.nombre_rol if usuario.rol else 'Sin rol' }}</td>
+                <td>
+                    <a href="{{ url_for('editar_usuario', usuario_id=usuario.usuario_id) }}" class="btn btn-sm btn-outline-primary">Editar</a>
+                    <form method="POST" action="{{ url_for('eliminar_usuario', usuario_id=usuario.usuario_id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Estás seguro de eliminar este usuario?')">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

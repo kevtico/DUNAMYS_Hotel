@@ -1,0 +1,123 @@
+{% extends 'base_gestion.html' %}
+
+{% block title %}Gestión de Roles - Hotel Dunamys{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Gestión de Roles</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('permisos_roles') }}" class="btn btn-sm btn-outline-info me-2">
+            📋 Ver Permisos
+        </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#crearRolModal">
+            Añadir Rol
+        </button>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="table-responsive">
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre del Rol</th>
+                <th>Usuarios Asignados</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for rol in roles %}
+            <tr>
+                <td>{{ rol.rol_id }}</td>
+                <td>{{ rol.nombre_rol }}</td>
+                <td>{{ rol.usuarios|length }}</td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-outline-primary" 
+                            data-bs-toggle="modal" 
+                            data-bs-target="#editarRolModal{{ rol.rol_id }}">
+                        Editar
+                    </button>
+                    {% if rol.usuarios|length == 0 %}
+                    <form method="POST" action="{{ url_for('eliminar_rol', rol_id=rol.rol_id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" 
+                                onclick="return confirm('¿Estás seguro de eliminar este rol?')">
+                            Eliminar
+                        </button>
+                    </form>
+                    {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="No se puede eliminar un rol con usuarios asignados">
+                        Eliminar
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            
+            <!-- Modal Editar Rol -->
+            <div class="modal fade" id="editarRolModal{{ rol.rol_id }}" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="POST" action="{{ url_for('editar_rol', rol_id=rol.rol_id) }}">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Editar Rol</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label for="nombre_rol{{ rol.rol_id }}" class="form-label">Nombre del Rol</label>
+                                    <input type="text" class="form-control" id="nombre_rol{{ rol.rol_id }}" 
+                                           name="nombre_rol" value="{{ rol.nombre_rol }}" required>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary">Actualizar</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal Crear Rol -->
+<div class="modal fade" id="crearRolModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('crear_rol') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Crear Nuevo Rol</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="nombre_rol" class="form-label">Nombre del Rol</label>
+                        <input type="text" class="form-control" id="nombre_rol" name="nombre_rol" 
+                               placeholder="Ej: Recepcionista, Administrador, Limpieza" required>
+                    </div>
+                    <div class="alert alert-info">
+                        <small>Los roles te permiten organizar a tus usuarios y controlar sus permisos en el sistema.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Crear Rol</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

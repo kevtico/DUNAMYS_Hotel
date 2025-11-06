@@ -31,8 +31,19 @@
             <li class="nav-item">
                 <a class="nav-link" href="{{ url_for('gestion_reportes') }}">📈 Reportes</a>
             </li>
+            {% if current_user.is_authenticated and current_user.rol and current_user.rol.nombre_rol == 'Administrador' %}
+            <li class="nav-item">
+                <hr class="my-2" style="border-color: rgba(255,255,255,0.2);">
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_usuarios') }}">👥 Usuarios</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('gestion_roles') }}">🔐 Roles</a>
+            </li>
+            {% endif %}
             <li class="nav-item mt-auto">
-                <a class="nav-link" href="{{ url_for('index') }}">🚪 Salir</a>
+                <a class="nav-link" href="{{ url_for('gestion_logout') }}">🚪 Cerrar Sesión</a>
             </li>
         </ul>
     </div>
