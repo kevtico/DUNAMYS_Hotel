@@ -12,9 +12,9 @@ def seed_database():
         
         # Create default roles
         roles_data = [
-            {'nombre_rol': 'admin', 'descripcion': 'Administrador del sistema'},
-            {'nombre_rol': 'recepcionista', 'descripcion': 'Personal de recepción'},
-            {'nombre_rol': 'gerente', 'descripcion': 'Gerente del hotel'},
+            {'nombre_rol': 'Administrador', 'descripcion': 'Administrador del sistema'},
+            {'nombre_rol': 'Recepcionista', 'descripcion': 'Personal de recepción'},
+            {'nombre_rol': 'Gerente', 'descripcion': 'Gerente del hotel'},
         ]
         
         for role_data in roles_data:
@@ -32,7 +32,7 @@ def seed_database():
         db.session.commit()
         
         # Create admin user
-        admin_role = Roles.query.filter_by(nombre_rol='admin').first()
+        admin_role = Roles.query.filter_by(nombre_rol='Administrador').first()
         admin_user = Usuarios.query.filter_by(nombre_usuario='admin').first()
         
         if admin_user:
