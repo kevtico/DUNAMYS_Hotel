@@ -17,24 +17,19 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
 
-class Roles(db.Model):
-    __tablename__ = 'Roles'
-    rol_id = db.Column(db.Integer, primary_key=True)
-    nombre_rol = db.Column(db.String(50), unique=True, nullable=False)
+class Huespedes(db.Model):
+    __tablename__ = 'Huespedes'
+    huesped_id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False)
 
-class Usuarios(UserMixin, db.Model):
-    __tablename__ = 'Usuarios'
-    usuario_id = db.Column(db.Integer, primary_key=True)
-    nombre_usuario = db.Column(db.String(100), unique=True, nullable=False)
-    contrasena = db.Column(db.String(255), nullable=False)
-    rol_id = db.Column(db.Integer, db.ForeignKey('Roles.rol_id'))
-    
-    def get_id(self):
-        return (self.usuario_id)
 
-@login_manager.user_loader
-def load_user(user_id):
-    return Usuarios.query.get(int(user_id))
+class Habitaciones(db.Model):
+    __tablename__ = 'Habitaciones'
+    habitacion_id = db.Column(db.Integer, primary_key=True)
+    numero_habitacion = db.Column(db.String(10), unique=True, nullable=False)
+
+
+
 
 # --- Rutas Públicas / Vista del Cliente ---
 
