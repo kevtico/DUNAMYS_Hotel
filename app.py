@@ -24,6 +24,7 @@ class Roles(db.Model):
     __tablename__ = 'Roles'
     rol_id = db.Column(db.Integer, primary_key=True)
     nombre_rol = db.Column(db.String(50), unique=True, nullable=False)
+    descripcion = db.Column(db.Text)
 
 class Usuarios(UserMixin, db.Model):
     __tablename__ = 'Usuarios'
@@ -31,6 +32,12 @@ class Usuarios(UserMixin, db.Model):
     nombre_usuario = db.Column(db.String(100), unique=True, nullable=False)
     contrasena = db.Column(db.String(255), nullable=False)
     rol_id = db.Column(db.Integer, db.ForeignKey('Roles.rol_id'))
+    nombre_completo = db.Column(db.String(255))
+    activo = db.Column(db.Boolean, default=True)
+    fecha_creacion = db.Column(db.DateTime, server_default=db.func.current_timestamp())
+    
+    # Relationship
+    role = db.relationship('Roles', backref='usuarios')
     
     def get_id(self):
         return (self.usuario_id)
@@ -114,4 +121,4 @@ def unauthorized():
     return redirect(url_for('gestion_login'))
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=True, port=5001)
