@@ -45,6 +45,7 @@ CREATE TABLE Habitaciones (
   habitacion_id INT AUTO_INCREMENT PRIMARY KEY,
   numero_habitacion VARCHAR(10) UNIQUE NOT NULL,
   tipo VARCHAR(50) NOT NULL,
+  capacidad INT NOT NULL DEFAULT 2,
   precio_noche DECIMAL(10,2) NOT NULL,
   estado VARCHAR(50) NOT NULL DEFAULT 'Disponible',
   descripcion TEXT
