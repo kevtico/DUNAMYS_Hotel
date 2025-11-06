@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-"""
-Seed script to create initial roles and admin user.
-Run this once after creating the database from gestion_hoteles.sql
-"""
 from app import app, db, Usuarios, Roles
 from werkzeug.security import generate_password_hash
 
 def seed_database():
     with app.app_context():
-        print("🔧 Seeding database...")
+        print("Inicializando base de datos...")
         
-        # Create default roles
         roles_data = [
             {'nombre_rol': 'Administrador', 'descripcion': 'Administrador del sistema'},
             {'nombre_rol': 'Recepcionista', 'descripcion': 'Personal de recepción'},
@@ -25,20 +20,18 @@ def seed_database():
                     descripcion=role_data['descripcion']
                 )
                 db.session.add(role)
-                print(f"✅ Created role: {role_data['nombre_rol']}")
+                print(f"Rol creado: {role_data['nombre_rol']}")
             else:
-                print(f"ℹ️  Role already exists: {role_data['nombre_rol']}")
+                print(f"Rol ya existe: {role_data['nombre_rol']}")
         
         db.session.commit()
         
-        # Create admin user
         admin_role = Roles.query.filter_by(nombre_rol='Administrador').first()
         admin_user = Usuarios.query.filter_by(nombre_usuario='admin').first()
         
         if admin_user:
-            print("ℹ️  Admin user already exists")
+            print("Usuario admin ya existe")
         else:
-            # Hash the password securely
             hashed_pw = generate_password_hash('Admin2025!', method='pbkdf2:sha256')
             
             admin_user = Usuarios(
@@ -50,12 +43,11 @@ def seed_database():
             )
             db.session.add(admin_user)
             db.session.commit()
-            print("✅ Created admin user")
-            print("   Username: admin")
-            print("   Password: Admin2025!")
-            print("   ⚠️  CHANGE THIS PASSWORD IMMEDIATELY AFTER FIRST LOGIN")
+            print("Usuario admin creado exitosamente")
+            print("Usuario: admin")
+            print("Contraseña: Admin2025!")
         
-        print("\n✅ Database seeded successfully!")
+        print("\nBase de datos inicializada correctamente")
 
 if __name__ == '__main__':
     seed_database()

@@ -9,7 +9,6 @@ from sqlalchemy import and_, or_
 
 app = Flask(__name__)
 
-# Configuración de la Base de Datos
 db_user = 'root'
 db_password = 'U!A2025' 
 db_host = 'localhost'
@@ -17,7 +16,7 @@ db_name = 'gestion_hoteles'
 
 app.config['SQLALCHEMY_DATABASE_URI'] = f"mysql+pymysql://{db_user}:{db_password}@{db_host}/{db_name}"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = 'tu_super_secreto_aqui'  # Cambia esto por una clave secreta real
+app.config['SECRET_KEY'] = 'tu_super_secreto_aqui'
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -42,8 +41,6 @@ class Usuarios(UserMixin, db.Model):
     
     def get_id(self):
         return (self.usuario_id)
-
-# --- Modelos para Reservas del Cliente ---
 
 class Huespedes(db.Model):
     __tablename__ = 'Huespedes'
@@ -92,9 +89,7 @@ class Reservas_Habitaciones(db.Model):
 def load_user(user_id):
     return Usuarios.query.get(int(user_id))
 
-# --- Decorador para Control de Acceso por Rol ---
 def role_required(*roles):
-    """Decorator to require specific roles for a route"""
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
@@ -107,8 +102,6 @@ def role_required(*roles):
         return decorated_function
     return decorator
 
-# --- Rutas Públicas / Vista del Cliente ---
-
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -120,7 +113,7 @@ def _parse_date(value: str):
         return None
 
 def _discount_rate_for_group(size: int) -> float:
-    # Nueva política: 5% de descuento para grupos de 5 o más
+    
     if size >= 5:
         return 0.05
     return 0.0
@@ -162,7 +155,7 @@ def disponibilidad():
 
     nights = (checkout - checkin).days
 
-    # Habitaciones ocupadas en el rango solicitado
+    
     overlapping_room_ids = db.session.query(Reservas_Habitaciones.habitacion_id) \
         .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
         .filter(and_(Reservas.fecha_salida > checkin, Reservas.fecha_entrada < checkout))
@@ -186,7 +179,7 @@ def disponibilidad():
 
 @app.route('/reservar', methods=['POST'])
 def reservar():
-    # Datos de la búsqueda
+    
     checkin = _parse_date(request.form.get('checkin'))
     checkout = _parse_date(request.form.get('checkout'))
     try:
@@ -195,7 +188,7 @@ def reservar():
         numero_huespedes = 0
     habitaciones_ids = request.form.getlist('habitaciones')
 
-    # Datos del huésped
+    
     nombre = request.form.get('nombre')
     apellido1 = request.form.get('apellido1')
     apellido2 = request.form.get('apellido2')
@@ -203,7 +196,7 @@ def reservar():
     telefono = request.form.get('telefono')
     correo = request.form.get('correo_electronico')
 
-    # Validaciones básicas
+    
     if not checkin or not checkout or checkout <= checkin:
         flash('Rango de fechas inválido.')
         return redirect(url_for('index'))
@@ -219,7 +212,7 @@ def reservar():
 
     nights = (checkout - checkin).days
 
-    # Validar capacidad total de habitaciones seleccionadas
+    
     habitaciones_sel = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
     capacidad_total = sum((h.capacidad or 0) for h in habitaciones_sel)
     if capacidad_total < numero_huespedes:
@@ -227,7 +220,7 @@ def reservar():
         flash(f'La capacidad seleccionada no cubre a todas las personas. Faltan {faltantes} cupos.')
         return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
 
-    # Crear/recuperar huésped por cédula o correo
+    
     huesped = Huespedes.query.filter((Huespedes.cedula == cedula) | (Huespedes.correo_electronico == correo)).first()
     if not huesped:
         huesped = Huespedes(
@@ -291,7 +284,7 @@ def reservar():
         return redirect(url_for('index'))
 
 
-# --- Mis Reservas (Cliente) ---
+
 
 @app.route('/mis-reservas', methods=['GET', 'POST'])
 def mis_reservas():
@@ -310,7 +303,7 @@ def mis_reservas():
             flash('No encontramos un huésped con esos datos.')
         else:
             reservas = Reservas.query.filter_by(huesped_id=huesped.huesped_id).order_by(Reservas.reserva_id.desc()).all()
-    # Prepara datos de apoyo (totales y habitaciones) si hay reservas
+    
     data = []
     for r in reservas:
         items = Reservas_Habitaciones.query.filter_by(reserva_id=r.reserva_id).all()
@@ -342,7 +335,7 @@ def cancelar_reserva_cliente(reserva_id):
     if reserva.huesped_id != huesped.huesped_id:
         flash('Esta reserva no pertenece a tu cuenta.')
         return redirect(url_for('mis_reservas'))
-    # Regla simple: permitir cancelar solo si aún no ha iniciado
+    
     if reserva.fecha_entrada <= date.today():
         flash('No es posible cancelar una reserva ya iniciada o pasada.')
         return redirect(url_for('mis_reservas'))
@@ -355,7 +348,7 @@ def cancelar_reserva_cliente(reserva_id):
         flash(f'No se pudo cancelar la reserva: {str(e)}')
     return redirect(url_for('mis_reservas'))
 
-# --- Rutas del Panel de Gestión / Vista del Personal ---
+
 
 @app.route('/gestion/login', methods=['GET', 'POST'])
 def gestion_login():
@@ -391,14 +384,13 @@ def gestion_dashboard():
 @login_required
 @role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_reservas():
-    # Filtros simples (opcionales)
     estado = request.args.get('estado')
     q = Reservas.query
     if estado:
         q = q.filter_by(estado_reserva=estado)
     reservas = q.order_by(Reservas.fecha_entrada.desc()).all()
 
-    # Armar datos de apoyo para la tabla (huésped, totales, habitaciones)
+    
     data = []
     for r in reservas:
         huesped = Huespedes.query.get(r.huesped_id) if r.huesped_id else None
@@ -431,7 +423,7 @@ def crear_habitacion():
     estado = request.form.get('estado', 'Disponible').strip()
     descripcion = request.form.get('descripcion', '').strip()
 
-    # Validaciones básicas
+    
     if not numero_habitacion or not tipo or not estado:
         flash('Número, tipo y estado son obligatorios.')
         return redirect(url_for('gestion_habitaciones'))
@@ -442,7 +434,7 @@ def crear_habitacion():
         cap = 2
 
     try:
-        # precio_noche puede ser str/float; el motor Numeric lo acepta como str
+        
         existente = Habitaciones.query.filter_by(numero_habitacion=numero_habitacion).first()
         if existente:
             flash('Ya existe una habitación con ese número.')
@@ -476,7 +468,7 @@ def editar_habitacion(habitacion_id):
     estado = request.form.get('estado', 'Disponible').strip()
     descripcion = request.form.get('descripcion', '').strip()
 
-    # Validaciones básicas
+    
     if not numero_habitacion or not tipo or not estado:
         flash('Número, tipo y estado son obligatorios.')
         return redirect(url_for('gestion_habitaciones'))
@@ -486,7 +478,7 @@ def editar_habitacion(habitacion_id):
     except ValueError:
         cap = hab.capacidad or 2
 
-    # Verificar duplicado de número (si cambió)
+    
     existente = Habitaciones.query.filter_by(numero_habitacion=numero_habitacion).first()
     if existente and existente.habitacion_id != hab.habitacion_id:
         flash('Ya existe otra habitación con ese número.')
@@ -566,7 +558,7 @@ def gestion_cancelar_reserva(reserva_id):
 @role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_checkin_reserva(reserva_id):
     r = Reservas.query.get_or_404(reserva_id)
-    # Reglas simples
+    
     if r.estado_reserva == 'Cancelada':
         flash('No se puede hacer check-in de una reserva cancelada.')
         return redirect(url_for('gestion_reservas'))
@@ -630,14 +622,12 @@ def crear_usuario():
         contrasena = request.form['contrasena']
         rol_id = request.form['rol_id']
         
-        # Check if user already exists
         existing_user = Usuarios.query.filter_by(nombre_usuario=nombre_usuario).first()
         if existing_user:
             flash('El nombre de usuario ya existe. Por favor, elige otro.')
             roles = Roles.query.all()
             return render_template('crear_usuario.html', roles=roles)
         
-        # Create new user with hashed password
         hashed_password = generate_password_hash(contrasena)
         nuevo_usuario = Usuarios(
             nombre_usuario=nombre_usuario,
@@ -656,7 +646,6 @@ def crear_usuario():
             roles = Roles.query.all()
             return render_template('crear_usuario.html', roles=roles)
     
-    # GET request
     roles = Roles.query.all()
     return render_template('crear_usuario.html', roles=roles)
 
@@ -670,7 +659,6 @@ def editar_usuario(usuario_id):
         usuario.nombre_usuario = request.form['nombre_usuario']
         usuario.rol_id = request.form['rol_id']
         
-        # Only update password if a new one is provided
         nueva_contrasena = request.form.get('contrasena')
         if nueva_contrasena:
             usuario.contrasena = generate_password_hash(nueva_contrasena)
@@ -692,7 +680,6 @@ def editar_usuario(usuario_id):
 def eliminar_usuario(usuario_id):
     usuario = Usuarios.query.get_or_404(usuario_id)
     
-    # Prevent deleting yourself
     if usuario.usuario_id == current_user.usuario_id:
         flash('No puedes eliminar tu propio usuario.')
         return redirect(url_for('gestion_usuarios'))
@@ -726,7 +713,6 @@ def permisos_roles():
 def crear_rol():
     nombre_rol = request.form['nombre_rol']
     
-    # Check if role already exists
     existing_rol = Roles.query.filter_by(nombre_rol=nombre_rol).first()
     if existing_rol:
         flash('El rol ya existe.')
@@ -751,7 +737,6 @@ def editar_rol(rol_id):
     rol = Roles.query.get_or_404(rol_id)
     nombre_rol = request.form['nombre_rol']
     
-    # Check if another role has this name
     existing_rol = Roles.query.filter_by(nombre_rol=nombre_rol).first()
     if existing_rol and existing_rol.rol_id != rol_id:
         flash('Ya existe otro rol con ese nombre.')
@@ -774,7 +759,6 @@ def editar_rol(rol_id):
 def eliminar_rol(rol_id):
     rol = Roles.query.get_or_404(rol_id)
     
-    # Check if role has users
     if len(rol.usuarios) > 0:
         flash('No se puede eliminar un rol que tiene usuarios asignados.')
         return redirect(url_for('gestion_roles'))
