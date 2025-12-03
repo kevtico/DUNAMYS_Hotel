@@ -165,6 +165,10 @@ def disponibilidad():
         .order_by(Habitaciones.tipo, Habitaciones.numero_habitacion) \
         .all()
 
+    total_capacity_available = sum(h.capacidad for h in disponibles)
+    if numero_huespedes and total_capacity_available < numero_huespedes:
+        flash(f'Atención: La capacidad total de las habitaciones disponibles ({total_capacity_available} personas) es menor que la cantidad de huéspedes solicitada ({numero_huespedes} personas).')
+
     discount = _discount_rate_for_group(numero_huespedes)
 
     return render_template(
@@ -213,12 +217,30 @@ def reservar():
     nights = (checkout - checkin).days
 
     
+    
     habitaciones_sel = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
-    capacidad_total = sum((h.capacidad or 0) for h in habitaciones_sel)
-    if capacidad_total < numero_huespedes:
-        faltantes = numero_huespedes - capacidad_total
-        flash(f'La capacidad seleccionada no cubre a todas las personas. Faltan {faltantes} cupos.')
-        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+    
+    # Calculate total guests and validate capacity per room
+    total_guests_calculated = 0
+    for hab in habitaciones_sel:
+        try:
+            guests_in_room = int(request.form.get(f'huespedes_{hab.habitacion_id}', '0'))
+        except ValueError:
+            guests_in_room = 0
+            
+        if guests_in_room < 1:
+            flash(f'Debes indicar la cantidad de huéspedes para la habitación {hab.numero_habitacion}.')
+            return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+            
+        if guests_in_room > hab.capacidad:
+            flash(f'La cantidad de huéspedes ({guests_in_room}) para la habitación {hab.numero_habitacion} excede su capacidad ({hab.capacidad}).')
+            return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+            
+        total_guests_calculated += guests_in_room
+
+    # Update numero_huespedes with the actual sum from rooms
+    numero_huespedes = total_guests_calculated
+
 
     
     huesped = Huespedes.query.filter((Huespedes.cedula == cedula) | (Huespedes.correo_electronico == correo)).first()
