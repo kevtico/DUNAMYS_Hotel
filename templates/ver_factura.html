@@ -134,15 +134,57 @@
                         <td class="text-success">Anticipo Pagado:</td>
                         <td class="text-end text-success">-${{ "%.2f"|format(factura.anticipo) }}</td>
                     </tr>
+                    {% endif %}
+
+                    <!-- Pagos Registrados -->
+                    {% for pago in pagos %}
+                    <tr>
+                        <td class="text-success">Pago ({{ pago.fecha_pago.strftime('%d/%m') }} - {{ pago.metodo_pago
+                            }}):</td>
+                        <td class="text-end text-success">-${{ "%.2f"|format(pago.monto) }}</td>
+                    </tr>
+                    {% endfor %}
+
                     <tr>
                         <td><strong>Saldo Pendiente:</strong></td>
                         <td class="text-end text-danger"><strong>${{ "%.2f"|format(factura.saldo_pendiente) }}</strong>
                         </td>
                     </tr>
-                    {% endif %}
                 </table>
             </div>
         </div>
+
+        <!-- Formulario de Pago (Solo si hay saldo pendiente) -->
+        {% if factura.saldo_pendiente > 0 %}
+        <div class="card mt-4 mb-4 no-print">
+            <div class="card-header bg-light">Registrar Pago</div>
+            <div class="card-body">
+                <form action="{{ url_for('registrar_pago', factura_id=factura.factura_id) }}" method="post"
+                    class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label">Monto a Pagar</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" name="monto" class="form-control" step="0.01" min="0.01"
+                                max="{{ factura.saldo_pendiente }}" value="{{ factura.saldo_pendiente }}" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Método de Pago</label>
+                        <select name="metodo_pago" class="form-select" required>
+                            <option value="Efectivo">Efectivo</option>
+                            <option value="Tarjeta">Tarjeta</option>
+                            <option value="Sinpe">Sinpe</option>
+                            <option value="Transferencia">Transferencia</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-success w-100">Registrar Pago</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
 
         <div class="invoice-footer text-center no-print">
             <button onclick="window.print()" class="btn btn-primary">Imprimir Factura</button>

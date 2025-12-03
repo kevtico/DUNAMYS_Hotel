@@ -100,6 +100,15 @@ class Facturas(db.Model):
     saldo_pendiente = db.Column(db.Numeric(10, 2))
     estado_factura = db.Column(db.String(50), default='Pendiente')
 
+class Pagos(db.Model):
+    __tablename__ = 'Pagos'
+    pago_id = db.Column(db.Integer, primary_key=True)
+    factura_id = db.Column(db.Integer, db.ForeignKey('Facturas.factura_id'))
+    monto = db.Column(db.Numeric(10, 2), nullable=False)
+    metodo_pago = db.Column(db.String(50), nullable=False)
+    fecha_pago = db.Column(db.DateTime, default=datetime.utcnow)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('Usuarios.usuario_id'))
+
 @login_manager.user_loader
 def load_user(user_id):
     return Usuarios.query.get(int(user_id))
@@ -605,6 +614,17 @@ def gestion_checkin_reserva(reserva_id):
     if r.estado_reserva == 'Cancelada':
         flash('No se puede hacer check-in de una reserva cancelada.')
         return redirect(url_for('gestion_reservas'))
+        
+    # Check for pending balance
+    factura = Facturas.query.filter_by(reserva_id=reserva_id).first()
+    if not factura:
+        flash('Debe generar la factura antes de hacer check-in.')
+        return redirect(url_for('gestion_facturacion'))
+        
+    if factura.saldo_pendiente > 0:
+        flash(f'La reserva tiene un saldo pendiente de ${factura.saldo_pendiente}. Debe cancelarlo antes del check-in.')
+        return redirect(url_for('ver_factura', factura_id=factura.factura_id))
+
     try:
         r.estado_reserva = 'Check-in'
         db.session.commit()
@@ -724,6 +744,7 @@ def ver_factura(factura_id):
     reserva = Reservas.query.get(factura.reserva_id)
     huesped = Huespedes.query.get(reserva.huesped_id)
     items = Reservas_Habitaciones.query.filter_by(reserva_id=reserva.reserva_id).all()
+    pagos = Pagos.query.filter_by(factura_id=factura_id).order_by(Pagos.fecha_pago.desc()).all()
     
     detalles = []
     for i in items:
@@ -735,7 +756,45 @@ def ver_factura(factura_id):
             'total': i.subtotal
         })
         
-    return render_template('ver_factura.html', factura=factura, reserva=reserva, huesped=huesped, detalles=detalles)
+    return render_template('ver_factura.html', factura=factura, reserva=reserva, huesped=huesped, detalles=detalles, pagos=pagos)
+
+@app.route('/gestion/facturacion/pagar/<int:factura_id>', methods=['POST'])
+@login_required
+@role_required('Administrador', 'Gerente', 'Recepcionista')
+def registrar_pago(factura_id):
+    factura = Facturas.query.get_or_404(factura_id)
+    monto = float(request.form.get('monto', 0))
+    metodo = request.form.get('metodo_pago')
+    
+    if monto <= 0:
+        flash('El monto debe ser mayor a 0.')
+        return redirect(url_for('ver_factura', factura_id=factura_id))
+        
+    if monto > factura.saldo_pendiente:
+        flash('El monto no puede ser mayor al saldo pendiente.')
+        return redirect(url_for('ver_factura', factura_id=factura_id))
+        
+    try:
+        nuevo_pago = Pagos(
+            factura_id=factura.factura_id,
+            monto=monto,
+            metodo_pago=metodo,
+            usuario_id=current_user.usuario_id
+        )
+        db.session.add(nuevo_pago)
+        
+        factura.saldo_pendiente -=  Decimal(str(monto))
+        if factura.saldo_pendiente <= 0:
+            factura.saldo_pendiente = 0
+            factura.estado_factura = 'Pagada'
+            
+        db.session.commit()
+        flash('Pago registrado exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al registrar pago: {str(e)}')
+        
+    return redirect(url_for('ver_factura', factura_id=factura_id))
 
 @app.route('/gestion/reportes')
 @login_required
