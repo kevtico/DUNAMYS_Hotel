@@ -3,29 +3,82 @@
 {% block title %}Facturación - Hotel Dunamys{% endblock %}
 
 {% block content %}
-    <h1 class="mb-4">Facturación</h1>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Buscar Reserva para Facturar</h5>
-            <div class="input-group mb-3">
-                <input type="text" class="form-control" placeholder="Buscar por ID de reserva o nombre de huésped...">
-                <button class="btn btn-primary" type="button">Buscar</button>
+<h1 class="mb-4">Facturación</h1>
+<div class="card">
+    <div class="card-body">
+        <h5 class="card-title">Buscar Reserva para Facturar</h5>
+        <form method="post" class="row g-3">
+            <div class="col-md-10">
+                <input type="text" name="search_query" class="form-control"
+                    placeholder="Buscar por ID de reserva o nombre de huésped..." value="{{ search_query }}">
             </div>
-            <hr>
-            <h4>Detalle de Factura #F00123</h4>
-            <p><strong>Huésped:</strong> Juan Pérez</p>
-            <p><strong>Habitación:</strong> 101</p>
-            <table class="table">
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" type="submit">Buscar</button>
+            </div>
+        </form>
+        <hr>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
                 <thead>
-                    <tr><th>Concepto</th><th>Total</th></tr>
+                    <tr>
+                        <th>ID Reserva</th>
+                        <th>Huésped</th>
+                        <th>Fecha Entrada</th>
+                        <th>Estado</th>
+                        <th>Anticipo</th>
+                        <th>Factura</th>
+                        <th>Acciones</th>
+                    </tr>
                 </thead>
                 <tbody>
-                    <tr><td>Estadía (5 noches)</td><td>$500.00</td></tr>
-                    <tr><td>Servicio a la habitación</td><td>$50.00</td></tr>
-                    <tr class="table-light"><td><strong>Total</strong></td><td><strong>$550.00</strong></td></tr>
+                    {% for item in reservas_data %}
+                    <tr>
+                        <td>#{{ item.reserva.reserva_id }}</td>
+                        <td>
+                            <div>{{ item.huesped.nombre }} {{ item.huesped.apellido1 }}</div>
+                            <small class="text-muted">{{ item.huesped.cedula }}</small>
+                        </td>
+                        <td>{{ item.reserva.fecha_entrada }}</td>
+                        <td><span class="badge bg-info text-dark">{{ item.reserva.estado_reserva }}</span></td>
+                        <td>
+                            {% if item.reserva.monto_anticipo > 0 %}
+                            <span class="text-success">${{ '%.2f'|format(item.reserva.monto_anticipo) }}</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.factura %}
+                            <span class="badge bg-success">Emitida #{{ item.factura.factura_id }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Pendiente</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.factura %}
+                            <a href="{{ url_for('ver_factura', factura_id=item.factura.factura_id) }}"
+                                class="btn btn-sm btn-outline-primary" target="_blank">
+                                <i class="bi bi-printer"></i> Ver Factura
+                            </a>
+                            {% else %}
+                            <form action="{{ url_for('generar_factura', reserva_id=item.reserva.reserva_id) }}"
+                                method="post" onsubmit="return confirm('¿Generar factura para esta reserva?');">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-receipt"></i> Generar
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">No se encontraron reservas recientes.</td>
+                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
-            <button class="btn btn-success">Registrar Pago</button>
         </div>
     </div>
+</div>
 {% endblock %}

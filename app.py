@@ -74,6 +74,7 @@ class Reservas(db.Model):
     estado_reserva = db.Column(db.String(50))
     anticipo_pagado = db.Column(db.Boolean)
     descuento_grupo = db.Column(db.Boolean)
+    monto_anticipo = db.Column(db.Numeric(10, 2), default=0.00)
     fecha_creacion = db.Column(db.DateTime)
 
 class Reservas_Habitaciones(db.Model):
@@ -84,6 +85,20 @@ class Reservas_Habitaciones(db.Model):
     precio_por_noche = db.Column(db.Numeric(10, 2), nullable=False)
     noches = db.Column(db.Integer, nullable=False, default=1)
     subtotal = db.Column(db.Numeric(10, 2))
+
+class Facturas(db.Model):
+    __tablename__ = 'Facturas'
+    factura_id = db.Column(db.Integer, primary_key=True)
+    reserva_id = db.Column(db.Integer, db.ForeignKey('Reservas.reserva_id'))
+    fecha_emision = db.Column(db.DateTime, default=datetime.utcnow)
+    subtotal_habitacion = db.Column(db.Numeric(10, 2))
+    subtotal_servicios = db.Column(db.Numeric(10, 2))
+    descuento_aplicado = db.Column(db.Numeric(10, 2))
+    anticipo = db.Column(db.Numeric(10, 2))
+    impuesto = db.Column(db.Numeric(10, 2))
+    total_neto = db.Column(db.Numeric(10, 2))
+    saldo_pendiente = db.Column(db.Numeric(10, 2))
+    estado_factura = db.Column(db.String(50), default='Pendiente')
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -190,6 +205,11 @@ def reservar():
         numero_huespedes = int(request.form.get('numero_huespedes', '0'))
     except ValueError:
         numero_huespedes = 0
+    try:
+        monto_anticipo = float(request.form.get('monto_anticipo', '0'))
+    except ValueError:
+        monto_anticipo = 0.0
+
     habitaciones_ids = request.form.getlist('habitaciones')
 
     
@@ -263,7 +283,8 @@ def reservar():
         fecha_salida=checkout,
         numero_huespedes=numero_huespedes,
         estado_reserva='Confirmada',
-        anticipo_pagado=False,
+        anticipo_pagado=(monto_anticipo > 0),
+        monto_anticipo=monto_anticipo,
         descuento_grupo=_discount_rate_for_group(numero_huespedes) > 0,
         fecha_creacion=datetime.utcnow()
     )
@@ -616,11 +637,105 @@ def gestion_checkout_reserva(reserva_id):
 def gestion_consultas():
     return render_template('consultas.html')
 
-@app.route('/gestion/facturacion')
+@app.route('/gestion/facturacion', methods=['GET', 'POST'])
 @login_required
 @role_required('Administrador', 'Gerente')
 def gestion_facturacion():
-    return render_template('facturacion.html')
+    reservas = []
+    search_query = request.form.get('search_query', '').strip()
+    
+    if request.method == 'POST' and search_query:
+        # Search by ID or Guest Name
+        reservas = Reservas.query.join(Huespedes).filter(
+            or_(
+                Reservas.reserva_id == search_query,
+                Huespedes.nombre.ilike(f'%{search_query}%'),
+                Huespedes.apellido1.ilike(f'%{search_query}%')
+            )
+        ).all()
+    else:
+        # Show recent confirmed/checked-out reservations
+        reservas = Reservas.query.filter(
+            Reservas.estado_reserva.in_(['Confirmada', 'Check-in', 'Check-out'])
+        ).order_by(Reservas.fecha_creacion.desc()).limit(20).all()
+
+    data = []
+    for r in reservas:
+        huesped = Huespedes.query.get(r.huesped_id)
+        factura = Facturas.query.filter_by(reserva_id=r.reserva_id).first()
+        data.append({
+            'reserva': r,
+            'huesped': huesped,
+            'factura': factura
+        })
+
+    return render_template('facturacion.html', reservas_data=data, search_query=search_query)
+
+@app.route('/gestion/facturacion/generar/<int:reserva_id>', methods=['POST'])
+@login_required
+@role_required('Administrador', 'Gerente')
+def generar_factura(reserva_id):
+    reserva = Reservas.query.get_or_404(reserva_id)
+    
+    # Check if invoice already exists
+    existing = Facturas.query.filter_by(reserva_id=reserva_id).first()
+    if existing:
+        flash('La factura para esta reserva ya fue generada.')
+        return redirect(url_for('gestion_facturacion'))
+
+    # Calculate totals
+    total_sin_desc, descuento_monto, total_con_desc, rate = _reservation_totals(reserva)
+    
+    # IVA Calculation (13%)
+    iva_rate = 0.13
+    subtotal_neto = float(total_con_desc)
+    impuesto = round(subtotal_neto * iva_rate, 2)
+    total_final = round(subtotal_neto + impuesto, 2)
+    
+    anticipo = float(reserva.monto_anticipo or 0)
+    saldo_pendiente = total_final - anticipo
+
+    nueva_factura = Facturas(
+        reserva_id=reserva.reserva_id,
+        subtotal_habitacion=total_sin_desc,
+        subtotal_servicios=0, # Placeholder for future services
+        descuento_aplicado=descuento_monto,
+        anticipo=anticipo,
+        impuesto=impuesto,
+        total_neto=total_final,
+        saldo_pendiente=saldo_pendiente,
+        estado_factura='Emitida'
+    )
+    
+    try:
+        db.session.add(nueva_factura)
+        db.session.commit()
+        flash('Factura generada exitosamente.')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al generar factura: {str(e)}')
+        
+    return redirect(url_for('gestion_facturacion'))
+
+@app.route('/gestion/facturacion/ver/<int:factura_id>')
+@login_required
+def ver_factura(factura_id):
+    factura = Facturas.query.get_or_404(factura_id)
+    reserva = Reservas.query.get(factura.reserva_id)
+    huesped = Huespedes.query.get(reserva.huesped_id)
+    items = Reservas_Habitaciones.query.filter_by(reserva_id=reserva.reserva_id).all()
+    
+    detalles = []
+    for i in items:
+        hab = Habitaciones.query.get(i.habitacion_id)
+        detalles.append({
+            'descripcion': f"Hospedaje Hab. {hab.numero_habitacion} ({hab.tipo})",
+            'cantidad': i.noches,
+            'precio_unitario': i.precio_por_noche,
+            'total': i.subtotal
+        })
+        
+    return render_template('ver_factura.html', factura=factura, reserva=reserva, huesped=huesped, detalles=detalles)
 
 @app.route('/gestion/reportes')
 @login_required
