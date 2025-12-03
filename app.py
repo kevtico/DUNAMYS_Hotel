@@ -5,6 +5,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 import pymysql
 from datetime import datetime, date
+from decimal import Decimal
 from sqlalchemy import and_, or_
 
 app = Flask(__name__)
@@ -440,8 +441,7 @@ def gestion_reservas():
     q = Reservas.query
     if estado:
         q = q.filter_by(estado_reserva=estado)
-    reservas = q.order_by(Reservas.fecha_entrada.desc()).all()
-
+    reservas = q.order_by(Reservas.fecha_creacion.desc()).all()
     
     data = []
     for r in reservas:
