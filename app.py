@@ -763,15 +763,19 @@ def ver_factura(factura_id):
 @role_required('Administrador', 'Gerente', 'Recepcionista')
 def registrar_pago(factura_id):
     factura = Facturas.query.get_or_404(factura_id)
-    monto = float(request.form.get('monto', 0))
+    try:
+        monto = Decimal(request.form.get('monto', '0'))
+    except:
+        monto = Decimal(0)
     metodo = request.form.get('metodo_pago')
     
     if monto <= 0:
         flash('El monto debe ser mayor a 0.')
         return redirect(url_for('ver_factura', factura_id=factura_id))
         
+    # Allow a tiny epsilon for float comparison issues if any, but Decimal should be exact
     if monto > factura.saldo_pendiente:
-        flash('El monto no puede ser mayor al saldo pendiente.')
+        flash(f'El monto ({monto}) no puede ser mayor al saldo pendiente ({factura.saldo_pendiente}).')
         return redirect(url_for('ver_factura', factura_id=factura_id))
         
     try:
@@ -783,7 +787,9 @@ def registrar_pago(factura_id):
         )
         db.session.add(nuevo_pago)
         
-        factura.saldo_pendiente -=  Decimal(str(monto))
+        db.session.add(nuevo_pago)
+        
+        factura.saldo_pendiente -= monto
         if factura.saldo_pendiente <= 0:
             factura.saldo_pendiente = 0
             factura.estado_factura = 'Pagada'

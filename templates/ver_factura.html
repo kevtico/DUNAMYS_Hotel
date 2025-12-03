@@ -53,6 +53,16 @@
 <body>
 
     <div class="invoice-container">
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-info alert-dismissible fade show no-print" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
         <div class="invoice-header d-flex justify-content-between align-items-center">
             <div>
                 <h2 class="text-primary">Hotel Dunamys</h2>
