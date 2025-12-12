@@ -55,8 +55,11 @@
           <td>{{ r.fecha_salida }}</td>
           <td>{{ r.numero_huespedes }}</td>
           <td>
-            {% for h in item.habitaciones %}
-              <span class="badge text-bg-secondary me-1">#{{ h.numero_habitacion }} ({{ h.tipo }})</span>
+            {% for room in item.room_types %}
+              <div class="mb-2">
+                <span class="badge text-bg-secondary">{{ room.tipo }}</span>
+                <small class="text-muted d-block">{{ room.ocupantes }} persona{% if room.ocupantes != 1 %}s{% endif %} / Capacidad: {{ room.capacidad }}</small>
+              </div>
             {% endfor %}
           </td>
           <td>

@@ -9,23 +9,29 @@
         <div class="card p-4" style="background-color: rgba(255, 255, 255, 0.9);">
             <h3 class="text-dark">Consultar Disponibilidad</h3>
             <form class="row g-3 justify-content-center mt-2" method="get" action="{{ url_for('disponibilidad') }}">
-                <div class="col-md-3">
-                    <label for="checkin" class="form-label text-dark">Fecha de Entrada</label>
+                <div class="col-md-2">
+                    <label for="checkin" class="form-label text-dark">Entrada</label>
                     <input type="date" class="form-control" id="checkin" name="checkin" required>
                 </div>
-                <div class="col-md-3">
-                    <label for="checkout" class="form-label text-dark">Fecha de Salida</label>
+                <div class="col-md-2">
+                    <label for="checkout" class="form-label text-dark">Salida</label>
                     <input type="date" class="form-control" id="checkout" name="checkout" required>
                 </div>
-                <div class="col-md-3">
-                    <label for="numero_huespedes" class="form-label text-dark">Número de Personas</label>
-                    <input type="number" min="1" class="form-control" id="numero_huespedes" name="numero_huespedes" placeholder="Ej: 2" required>
+                <div class="col-md-2">
+                    <label for="numero_habitaciones" class="form-label text-dark">Habitaciones</label>
+                    <input type="number" min="1" class="form-control" id="numero_habitaciones" name="numero_habitaciones" placeholder="Ej: 2" required>
+                </div>
+                <div class="col-md-2">
+                    <label for="numero_huespedes" class="form-label text-dark">Total de Personas</label>
+                    <input type="number" min="1" class="form-control" id="numero_huespedes" name="numero_huespedes" placeholder="Ej: 6" required>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary w-100">Buscar</button>
                 </div>
             </form>
         </div>
+
+
     </div>
 </div>
 {% endblock %}

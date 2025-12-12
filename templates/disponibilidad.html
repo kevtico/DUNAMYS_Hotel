@@ -3,89 +3,147 @@
 {% block title %}Disponibilidad - Dunamys Hotel{% endblock %}
 
 {% block content %}
-<h2>Disponibilidad</h2>
+<h2 class="mb-4">Resultados de Búsqueda</h2>
 
 {% with messages = get_flashed_messages() %}
 {% if messages %}
 {% for message in messages %}
-<div class="alert alert-warning">{{ message }}</div>
+<div class="alert alert-warning alert-dismissible fade show" role="alert">
+  {{ message }}
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
 {% endfor %}
 {% endif %}
 {% endwith %}
 
-<div class="card mb-3">
+<div class="card mb-4">
   <div class="card-body">
-    <div class="row g-3 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label">Entrada</label>
-        <input type="date" class="form-control" value="{{ checkin }}" disabled>
+    <div class="row g-3">
+      <div class="col-md-2">
+        <div>
+          <small class="text-muted">Entrada</small>
+          <div class="fw-bold">{{ checkin.strftime('%d/%m/%Y') }}</div>
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="form-label">Salida</label>
-        <input type="date" class="form-control" value="{{ checkout }}" disabled>
+      <div class="col-md-2">
+        <div>
+          <small class="text-muted">Salida</small>
+          <div class="fw-bold">{{ checkout.strftime('%d/%m/%Y') }}</div>
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="form-label">Noches</label>
-        <input type="text" class="form-control" value="{{ nights }}" disabled>
+      <div class="col-md-2">
+        <div>
+          <small class="text-muted">Noches</small>
+          <div class="fw-bold">{{ nights }}</div>
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="form-label">Personas</label>
-        <input type="number" class="form-control" value="{{ numero_huespedes }}" disabled>
+      <div class="col-md-2">
+        <div>
+          <small class="text-muted">Habitaciones</small>
+          <div class="fw-bold">{{ numero_habitaciones }}</div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div>
+          <small class="text-muted">Total de Personas</small>
+          <div class="fw-bold">{{ numero_huespedes }}</div>
+        </div>
       </div>
     </div>
     {% if discount and discount > 0 %}
-    <div class="alert alert-success mt-3">
-      🎉 Descuento por grupo aplicado: {{ (discount*100)|round(0) }}%
+    <div class="alert alert-success mt-3 mb-0">
+      ✓ Descuento por grupo aplicado: <strong>{{ (discount*100)|round(0) }}%</strong>
     </div>
     {% endif %}
   </div>
 </div>
 
-{% if habitaciones|length == 0 %}
-<div class="alert alert-info">No hay habitaciones disponibles para las fechas seleccionadas.</div>
-<a href="{{ url_for('index') }}" class="btn btn-secondary">Nueva búsqueda</a>
+{% if room_types|length == 0 %}
+<div class="alert alert-info">
+  <h5>No hay habitaciones disponibles</h5>
+  <p>Lamentablemente, no tenemos habitaciones disponibles para las fechas y cantidad de personas que solicitaste.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">Nueva búsqueda</a>
+</div>
 {% else %}
-<form method="post" action="{{ url_for('reservar') }}">
+<h4 class="mb-3">Elige tus Habitaciones</h4>
+<p class="text-muted">Selecciona las habitaciones que deseas y especifica cuántas personas ocuparán cada una.</p>
+
+<div class="row g-4 mb-5">
+  {% for room_type, info in room_types.items() %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100 shadow-sm room-card" data-room-type="{{ room_type }}" data-room-id="{{ info.sample.habitacion_id }}" data-capacity="{{ info.sample.capacidad }}" data-price="{{ info.sample.precio_noche }}" data-nights="{{ nights }}">
+      <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">{{ room_type }}</h5>
+      </div>
+      <div class="card-body d-flex flex-column">
+        <div class="mb-3">
+          <strong>Características:</strong>
+          <ul class="list-unstyled mt-2">
+            <li><i class="bi bi-people"></i> Capacidad: {{ info.sample.capacidad }} persona{% if info.sample.capacidad != 1 %}s{% endif %}</li>
+            <li><i class="bi bi-cash"></i> Precio: ${{ '%.2f'|format(info.sample.precio_noche) }} por noche</li>
+            {% if info.sample.descripcion %}
+            <li><i class="bi bi-info-circle"></i> {{ info.sample.descripcion }}</li>
+            {% endif %}
+          </ul>
+        </div>
+        <div class="bg-light p-2 rounded mb-3">
+          <small class="text-muted">{{ nights }} noches:</small><br>
+          <strong class="text-primary">${{ '%.2f'|format(info.sample.precio_noche * nights) }}</strong>
+        </div>
+        <p class="mb-3 text-muted">
+          <small>El número de habitación se asignará en el check-in.</small>
+        </p>
+        <button type="button" class="btn btn-primary mt-auto add-room-btn" data-room-type="{{ room_type }}" data-room-id="{{ info.sample.habitacion_id }}" data-capacity="{{ info.sample.capacidad }}">
+          + Agregar esta habitación
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div id="selection-summary" class="mb-4" style="display: none;">
+  <h4>Tu Selección</h4>
+  <div id="occupancy-status" class="alert alert-info" role="alert">
+  </div>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0" id="selected-rooms-table">
+        <thead class="table-light">
+          <tr>
+            <th>Habitación</th>
+            <th>Personas</th>
+            <th>Precio/Noche</th>
+            <th>Subtotal</th>
+            <th style="width: 50px;"></th>
+          </tr>
+        </thead>
+        <tbody id="selected-rooms-body">
+        </tbody>
+        <tfoot>
+          <tr class="fw-bold">
+            <td colspan="2">Total</td>
+            <td></td>
+            <td id="total-price">$0.00</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('reservar') }}" id="reservation-form" style="display: none;">
   <input type="hidden" name="checkin" value="{{ checkin }}">
   <input type="hidden" name="checkout" value="{{ checkout }}">
   <input type="hidden" name="numero_huespedes" value="{{ numero_huespedes }}">
-
-  <div class="table-responsive">
-    <table class="table table-striped align-middle">
-      <thead>
-        <tr>
-          <th></th>
-          <th>Habitación</th>
-          <th>Tipo</th>
-          <th>Capacidad</th>
-          <th>Huéspedes</th>
-          <th>Precio por noche</th>
-          <th>Subtotal ({{ nights }} noches)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for h in habitaciones %}
-        <tr>
-          <td style="width:48px">
-            <input class="form-check-input" type="checkbox" name="habitaciones" value="{{ h.habitacion_id }}">
-          </td>
-          <td><strong>{{ h.numero_habitacion }}</strong></td>
-          <td>{{ h.tipo }}</td>
-          <td>{{ h.capacidad }}</td>
-          <td>
-            <input type="number" name="huespedes_{{ h.habitacion_id }}" class="form-control form-control-sm"
-              style="width: 80px;" min="1" max="{{ h.capacidad }}" placeholder="Pers.">
-          </td>
-          <td>$ {{ '%.2f'|format(h.precio_noche) }}</td>
-          <td>$ {{ '%.2f'|format(h.precio_noche * nights) }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <input type="hidden" name="numero_habitaciones" value="{{ numero_habitaciones }}">
+  <div id="rooms-input-container"></div>
 
   <div class="card mt-4">
-    <div class="card-header">Datos del Huésped</div>
+    <div class="card-header">
+      <h5 class="mb-0">Información del Huésped Principal</h5>
+    </div>
     <div class="card-body">
       <div class="row g-3">
         <div class="col-md-4">
@@ -97,11 +155,11 @@
           <input type="text" class="form-control" name="apellido1" required>
         </div>
         <div class="col-md-4">
-          <label class="form-label">Segundo Apellido (opcional)</label>
+          <label class="form-label">Segundo Apellido</label>
           <input type="text" class="form-control" name="apellido2">
         </div>
         <div class="col-md-4">
-          <label class="form-label">Cédula</label>
+          <label class="form-label">Cédula/ID</label>
           <input type="text" class="form-control" name="cedula" required>
         </div>
         <div class="col-md-4">
@@ -117,11 +175,13 @@
   </div>
 
   <div class="card mt-4">
-    <div class="card-header">Pago de Anticipo (Opcional)</div>
+    <div class="card-header">
+      <h5 class="mb-0">Pago de Anticipo (Opcional)</h5>
+    </div>
     <div class="card-body">
       <div class="row g-3 align-items-center">
         <div class="col-auto">
-          <label class="col-form-label">Monto a pagar ahora:</label>
+          <label class="col-form-label">Monto a pagar:</label>
         </div>
         <div class="col-auto">
           <div class="input-group">
@@ -130,20 +190,172 @@
           </div>
         </div>
         <div class="col-auto">
-          <span class="form-text">
-            Si pagas un anticipo, tu reserva quedará confirmada con el pago registrado.
-          </span>
+          <span class="text-muted small">Si pagas un anticipo, tu reserva se confirma inmediatamente.</span>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="d-flex gap-2 mt-3">
-    <div class="me-auto text-muted small">Debes cubrir a {{ numero_huespedes }} personas con la capacidad de las
-      habitaciones seleccionadas.</div>
-    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Volver</a>
-    <button type="submit" class="btn btn-primary">Confirmar Reserva</button>
+  <div class="d-flex gap-2 mt-4">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Volver a Búsqueda</a>
+    <div class="ms-auto">
+      <button type="submit" class="btn btn-primary btn-lg" id="submit-btn" disabled>Confirmar Reserva</button>
+    </div>
   </div>
 </form>
+
+<div class="modal fade" id="occupancyModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="occupancyModalLabel">¿Cuántas personas en esta habitación?</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" id="room-label-modal"></label>
+          <select class="form-select form-select-lg" id="occupancy-select">
+          </select>
+          <small class="text-muted d-block mt-2" id="price-info"></small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="confirm-occupancy-btn">Agregar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedRooms = [];
+let currentRoomData = {};
+
+document.querySelectorAll('.add-room-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    const roomType = this.dataset.roomType;
+    const roomId = this.dataset.roomId;
+    const capacity = parseInt(this.dataset.capacity);
+    
+    currentRoomData = { roomType, roomId, capacity };
+    
+    // Update modal
+    document.getElementById('room-label-modal').textContent = `${roomType}`;
+    const occupancySelect = document.getElementById('occupancy-select');
+    occupancySelect.innerHTML = '';
+    
+    for (let i = 1; i <= capacity; i++) {
+      const option = document.createElement('option');
+      option.value = i;
+      option.textContent = `${i} persona${i !== 1 ? 's' : ''}`;
+      occupancySelect.appendChild(option);
+    }
+    
+    // Show modal
+    new bootstrap.Modal(document.getElementById('occupancyModal')).show();
+  });
+});
+
+document.getElementById('confirm-occupancy-btn').addEventListener('click', function() {
+  const occupancy = parseInt(document.getElementById('occupancy-select').value);
+  const roomType = currentRoomData.roomType;
+  const roomId = currentRoomData.roomId;
+  
+  const roomCard = document.querySelector(`[data-room-id="${roomId}"]`);
+  const price = parseFloat(roomCard.dataset.price);
+  const nights = parseInt(roomCard.dataset.nights);
+  const subtotal = price * occupancy * nights;
+  
+  const totalGuests = parseInt(document.querySelector('input[name="numero_huespedes"]').value);
+  const currentTotal = selectedRooms.reduce((sum, room) => sum + room.occupancy, 0);
+  const newTotal = currentTotal + occupancy;
+  
+  if (newTotal > totalGuests) {
+    alert(`Error: No puedes asignar más de ${totalGuests} personas en total.\n\nActualmente tienes: ${currentTotal} personas\nTentando agregar: ${occupancy} personas\nTotal sería: ${newTotal} personas`);
+    return;
+  }
+  
+  selectedRooms.push({
+    roomId,
+    roomType,
+    occupancy,
+    price,
+    nights,
+    subtotal
+  });
+  
+  updateSelectionSummary();
+  bootstrap.Modal.getInstance(document.getElementById('occupancyModal')).hide();
+});
+
+function updateSelectionSummary() {
+  if (selectedRooms.length === 0) {
+    document.getElementById('selection-summary').style.display = 'none';
+    document.getElementById('reservation-form').style.display = 'none';
+    return;
+  }
+  
+  document.getElementById('selection-summary').style.display = 'block';
+  document.getElementById('reservation-form').style.display = 'block';
+  
+  const tbody = document.getElementById('selected-rooms-body');
+  const roomsContainer = document.getElementById('rooms-input-container');
+  tbody.innerHTML = '';
+  roomsContainer.innerHTML = '';
+  
+  let totalPrice = 0;
+  const totalGuests = parseInt(document.querySelector('input[name="numero_huespedes"]').value);
+  const currentOccupancy = selectedRooms.reduce((sum, room) => sum + room.occupancy, 0);
+  
+  selectedRooms.forEach((room, index) => {
+    // Add to table
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${room.roomType}</td>
+      <td>${room.occupancy}</td>
+      <td>$${room.price.toFixed(2)}</td>
+      <td>$${room.subtotal.toFixed(2)}</td>
+      <td><button type="button" class="btn btn-sm btn-danger" onclick="removeRoom(${index})">×</button></td>
+    `;
+    tbody.appendChild(row);
+    
+    // Add hidden inputs
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = `room_${index}`;
+    input.value = JSON.stringify(room);
+    roomsContainer.appendChild(input);
+    
+    totalPrice += room.subtotal;
+  });
+  
+  // Update occupancy status
+  const occupancyStatus = document.getElementById('occupancy-status');
+  if (occupancyStatus) {
+    occupancyStatus.innerHTML = `<strong>Ocupación:</strong> ${currentOccupancy} de ${totalGuests} personas`;
+    
+    if (currentOccupancy < totalGuests) {
+      occupancyStatus.className = 'alert alert-info';
+      occupancyStatus.textContent = `⚠ Ocupación: ${currentOccupancy} de ${totalGuests} personas. Faltan ${totalGuests - currentOccupancy} persona${totalGuests - currentOccupancy !== 1 ? 's' : ''}.`;
+      document.getElementById('submit-btn').disabled = true;
+    } else if (currentOccupancy > totalGuests) {
+      occupancyStatus.className = 'alert alert-danger';
+      occupancyStatus.textContent = `✗ Error: Excediste por ${currentOccupancy - totalGuests} persona${currentOccupancy - totalGuests !== 1 ? 's' : ''}. Máximo ${totalGuests}.`;
+      document.getElementById('submit-btn').disabled = true;
+    } else {
+      occupancyStatus.className = 'alert alert-success';
+      occupancyStatus.textContent = `✓ Ocupación completa: ${currentOccupancy} personas.`;
+      document.getElementById('submit-btn').disabled = false;
+    }
+  }
+  
+  document.getElementById('total-price').textContent = `$${totalPrice.toFixed(2)}`;
+}
+
+function removeRoom(index) {
+  selectedRooms.splice(index, 1);
+  updateSelectionSummary();
+}
+</script>
 {% endif %}
 {% endblock %}

@@ -50,21 +50,37 @@
   </div>
 
   <div class="card mt-3">
-    <div class="card-header">Habitaciones</div>
+    <div class="card-header">Habitaciones Reservadas</div>
     <div class="card-body">
-      {% if habitaciones|length == 0 %}
+      {% if room_types|length == 0 %}
         <em>Sin habitaciones asociadas</em>
       {% else %}
-        <ul class="list-group">
-          {% for h in habitaciones %}
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-              <strong>{{ h.numero_habitacion }}</strong> — {{ h.tipo }} (Capacidad: {{ h.capacidad }})
-            </div>
-            <span>$ {{ '%.2f'|format(h.precio_noche|float) }} x {{ nights }} noches</span>
-          </li>
-          {% endfor %}
-        </ul>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead>
+              <tr>
+                <th>Tipo de Habitación</th>
+                <th class="text-center">Personas</th>
+                <th class="text-center">Capacidad</th>
+                <th class="text-end">Precio/Noche</th>
+                <th class="text-center">Noches</th>
+                <th class="text-end">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for room in room_types %}
+              <tr>
+                <td><strong>{{ room.tipo }}</strong></td>
+                <td class="text-center"><span class="badge bg-primary">{{ room.ocupantes }}</span></td>
+                <td class="text-center">{{ room.capacidad }}</td>
+                <td class="text-end">$ {{ '%.2f'|format(room.precio_noche|float) }}</td>
+                <td class="text-center">{{ room.noches }}</td>
+                <td class="text-end">$ {{ '%.2f'|format(room.subtotal|float) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       {% endif %}
     </div>
   </div>

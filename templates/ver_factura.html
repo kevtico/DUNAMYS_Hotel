@@ -196,9 +196,38 @@
         </div>
         {% endif %}
 
+        <!-- Check-out Section (Only if payment is complete and in Check-in state) -->
+        {% if factura.saldo_pendiente == 0 %}
+            {% if reserva.estado_reserva == 'Check-in' %}
+            <div class="card mt-4 mb-4 alert alert-success no-print" role="alert">
+                <div class="card-body">
+                    <h5 class="card-title">✓ Pago Completado</h5>
+                    <p class="card-text">La factura ha sido pagada en su totalidad. El huésped puede proceder con el check-out.</p>
+                    <form action="{{ url_for('gestion_checkout_reserva', reserva_id=reserva.reserva_id) }}" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-success btn-lg">Realizar Check-out</button>
+                    </form>
+                    <a href="{{ url_for('gestion_reservas') }}" class="btn btn-outline-secondary btn-lg">Volver a Reservas</a>
+                </div>
+            </div>
+            {% elif reserva.estado_reserva == 'Confirmada' %}
+            <div class="card mt-4 mb-4 alert alert-warning no-print" role="alert">
+                <div class="card-body">
+                    <p class="card-text">⚠️ <strong>Estado:</strong> La reserva debe estar en Check-in antes de hacer checkout. Vuelva a la lista de reservas y haga Check-in primero.</p>
+                    <a href="{{ url_for('gestion_reservas') }}" class="btn btn-outline-warning">Ir a Reservas</a>
+                </div>
+            </div>
+            {% elif reserva.estado_reserva == 'Check-out' %}
+            <div class="card mt-4 mb-4 alert alert-secondary no-print" role="alert">
+                <div class="card-body">
+                    <p class="card-text">✓ Check-out ya completado para esta reserva.</p>
+                </div>
+            </div>
+            {% endif %}
+        {% endif %}
+
         <div class="invoice-footer text-center no-print">
             <button onclick="window.print()" class="btn btn-primary">Imprimir Factura</button>
-            <a href="javascript:window.close()" class="btn btn-secondary">Cerrar</a>
+            <a href="{{ url_for('gestion_facturacion') }}" class="btn btn-secondary">Volver</a>
         </div>
     </div>
 

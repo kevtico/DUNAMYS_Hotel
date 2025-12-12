@@ -4,6 +4,16 @@
 
 {% block content %}
 <h1 class="mb-4">Facturación</h1>
+
+<!-- Alert for check-in flow -->
+{% if reserva_id_param %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    <i class="bi bi-info-circle"></i>
+    <strong>Generando Factura:</strong> Has iniciado el check-in. Genera la factura para continuar.
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
 <div class="card">
     <div class="card-body">
         <h5 class="card-title">Buscar Reserva para Facturar</h5>
@@ -33,8 +43,8 @@
                 </thead>
                 <tbody>
                     {% for item in reservas_data %}
-                    <tr>
-                        <td>#{{ item.reserva.reserva_id }}</td>
+                    <tr {% if reserva_id_param and item.reserva.reserva_id == reserva_id_param|int %}class="table-info"{% endif %}>
+                        <td><strong>#{{ item.reserva.reserva_id }}</strong></td>
                         <td>
                             <div>{{ item.huesped.nombre }} {{ item.huesped.apellido1 }}</div>
                             <small class="text-muted">{{ item.huesped.cedula }}</small>

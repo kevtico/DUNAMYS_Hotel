@@ -3,31 +3,193 @@
 {% block title %}Página Principal - Hotel Dunamys{% endblock %}
 
 {% block content %}
-    <h1 class="mb-4">Panel de Control</h1>
-    <div class="row">
-        <div class="col-md-4">
-            <div class="card text-center p-3 mb-3">
+    <h1 class="mb-4">📊 Panel de Control</h1>
+    
+    <!-- Key Metrics Row -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center p-3 mb-3 border-left-primary">
                 <div class="card-body">
-                    <h5 class="card-title">Habitaciones Ocupadas</h5>
-                    <p class="card-text fs-1">15</p>
+                    <h5 class="card-title text-muted small">Ocupación</h5>
+                    <p class="card-text fs-2 fw-bold text-primary">{{ occupancy_rate }}%</p>
+                    <small class="text-muted">{{ occupied_rooms }}/{{ total_rooms }} habitaciones</small>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card text-center p-3 mb-3">
+        <div class="col-md-3">
+            <div class="card text-center p-3 mb-3 border-left-success">
                 <div class="card-body">
-                    <h5 class="card-title">Habitaciones Disponibles</h5>
-                    <p class="card-text fs-1">10</p>
+                    <h5 class="card-title text-muted small">Disponibles</h5>
+                    <p class="card-text fs-2 fw-bold text-success">{{ available_rooms }}</p>
+                    <small class="text-muted">listas para reservar</small>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card text-center p-3 mb-3">
+        <div class="col-md-3">
+            <div class="card text-center p-3 mb-3 border-left-info">
                 <div class="card-body">
-                    <h5 class="card-title">Próximos Check-in (Hoy)</h5>
-                    <p class="card-text fs-1">5</p>
+                    <h5 class="card-title text-muted small">Check-in Hoy</h5>
+                    <p class="card-text fs-2 fw-bold text-info">{{ checkins_today }}</p>
+                    <small class="text-muted">esperados</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3 mb-3 border-left-warning">
+                <div class="card-body">
+                    <h5 class="card-title text-muted small">Check-out Hoy</h5>
+                    <p class="card-text fs-2 fw-bold text-warning">{{ checkouts_today }}</p>
+                    <small class="text-muted">programados</small>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Revenue and Status Row -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">💰 Ingresos Este Mes</h5>
+                </div>
+                <div class="card-body text-center">
+                    <p class="fs-3 fw-bold text-success">${{ "{:,.2f}".format(revenue_this_month) }}</p>
+                    <small class="text-muted">Pagado</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">📋 Estado de Reservas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="mb-2">
+                                <p class="mb-1">
+                                    <span class="badge bg-success">{{ status_counts['Confirmada'] }}</span>
+                                </p>
+                                <small class="text-muted">Confirmadas</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="mb-2">
+                                <p class="mb-1">
+                                    <span class="badge bg-primary">{{ status_counts['Check-in'] }}</span>
+                                </p>
+                                <small class="text-muted">Check-in</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="mb-2">
+                                <p class="mb-1">
+                                    <span class="badge bg-warning">{{ status_counts['Check-out'] }}</span>
+                                </p>
+                                <small class="text-muted">Check-out</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="mb-2">
+                                <p class="mb-1">
+                                    <span class="badge bg-danger">{{ status_counts['Cancelada'] }}</span>
+                                </p>
+                                <small class="text-muted">Canceladas</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Reservations -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">📅 Últimas Reservas</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Huésped</th>
+                                <th>Cédula</th>
+                                <th>Entrada</th>
+                                <th>Salida</th>
+                                <th>Noches</th>
+                                <th>Estado</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if recent_data %}
+                                {% for item in recent_data %}
+                                    <tr>
+                                        <td>
+                                            {% if item.huesped %}
+                                                {{ item.huesped.nombre }} {{ item.huesped.apellido1 }}
+                                            {% else %}
+                                                <em class="text-muted">Sin datos</em>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if item.huesped %}
+                                                {{ item.huesped.cedula }}
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ item.reserva.fecha_entrada.strftime('%d/%m/%Y') }}</td>
+                                        <td>{{ item.reserva.fecha_salida.strftime('%d/%m/%Y') }}</td>
+                                        <td>{{ item.nights }}</td>
+                                        <td>
+                                            {% if item.reserva.estado_reserva == 'Confirmada' %}
+                                                <span class="badge bg-success">Confirmada</span>
+                                            {% elif item.reserva.estado_reserva == 'Check-in' %}
+                                                <span class="badge bg-primary">Check-in</span>
+                                            {% elif item.reserva.estado_reserva == 'Check-out' %}
+                                                <span class="badge bg-warning">Check-out</span>
+                                            {% elif item.reserva.estado_reserva == 'Cancelada' %}
+                                                <span class="badge bg-danger">Cancelada</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ item.reserva.estado_reserva }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <a href="{{ url_for('gestion_reserva_detalle', reserva_id=item.reserva.reserva_id) }}" class="btn btn-sm btn-info">Ver</a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-3">
+                                        No hay reservas registradas
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .border-left-primary {
+            border-left: 4px solid #0d6efd !important;
+        }
+        .border-left-success {
+            border-left: 4px solid #198754 !important;
+        }
+        .border-left-info {
+            border-left: 4px solid #0dcaf0 !important;
+        }
+        .border-left-warning {
+            border-left: 4px solid #ffc107 !important;
+        }
+    </style>
 {% endblock %}

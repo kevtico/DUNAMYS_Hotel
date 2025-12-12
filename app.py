@@ -1,12 +1,25 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, abort, send_file
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, current_user, login_required
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 import pymysql
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from decimal import Decimal
 from sqlalchemy import and_, or_
+import csv
+import io
+from io import BytesIO
+try:
+    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
+    REPORTLAB_AVAILABLE = True
+except ImportError:
+    REPORTLAB_AVAILABLE = False
 
 app = Flask(__name__)
 
@@ -86,6 +99,7 @@ class Reservas_Habitaciones(db.Model):
     precio_por_noche = db.Column(db.Numeric(10, 2), nullable=False)
     noches = db.Column(db.Integer, nullable=False, default=1)
     subtotal = db.Column(db.Numeric(10, 2))
+    ocupantes = db.Column(db.Integer, default=1)
 
 class Facturas(db.Model):
     __tablename__ = 'Facturas'
@@ -152,18 +166,40 @@ def _reservation_totals(reserva: 'Reservas'):
     total = round(total_sin - descuento, 2)
     return total_sin, descuento, total, int(rate * 100)
 
+def _get_room_types_for_reservation(reserva_id: int):
+    """Get room type information for a reservation without showing actual room numbers."""
+    items = Reservas_Habitaciones.query.filter_by(reserva_id=reserva_id).all()
+    room_types_info = []
+    
+    for item in items:
+        hab = Habitaciones.query.get(item.habitacion_id)
+        if hab:
+            room_types_info.append({
+                'tipo': hab.tipo,
+                'capacidad': hab.capacidad,
+                'precio_noche': hab.precio_noche,
+                'subtotal': item.subtotal,
+                'noches': item.noches,
+                'ocupantes': item.ocupantes or 1
+            })
+    
+    return room_types_info
+
 @app.route('/disponibilidad')
 def disponibilidad():
     checkin_str = request.args.get('checkin')
     checkout_str = request.args.get('checkout')
     num_str = request.args.get('numero_huespedes')
+    num_habitaciones_str = request.args.get('numero_habitaciones')
 
     checkin = _parse_date(checkin_str)
     checkout = _parse_date(checkout_str)
     try:
         numero_huespedes = int(num_str) if num_str is not None else None
+        numero_habitaciones = int(num_habitaciones_str) if num_habitaciones_str is not None else None
     except ValueError:
         numero_huespedes = None
+        numero_habitaciones = None
 
     errors = []
     if not checkin or not checkout:
@@ -171,7 +207,9 @@ def disponibilidad():
     elif checkout <= checkin:
         errors.append('La fecha de salida debe ser posterior a la de entrada.')
     if not numero_huespedes or numero_huespedes < 1:
-        errors.append('Indica el número de personas (al menos 1).')
+        errors.append('Indica el número total de personas (al menos 1).')
+    if not numero_habitaciones or numero_habitaciones < 1:
+        errors.append('Indica el número de habitaciones (al menos 1).')
 
     if errors:
         for e in errors:
@@ -180,7 +218,6 @@ def disponibilidad():
 
     nights = (checkout - checkin).days
 
-    
     overlapping_room_ids = db.session.query(Reservas_Habitaciones.habitacion_id) \
         .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
         .filter(and_(Reservas.fecha_salida > checkin, Reservas.fecha_entrada < checkout))
@@ -190,6 +227,15 @@ def disponibilidad():
         .order_by(Habitaciones.tipo, Habitaciones.numero_habitacion) \
         .all()
 
+    room_types = {}
+    for h in disponibles:
+        if h.tipo not in room_types:
+            room_types[h.tipo] = {'count': 0, 'rooms': [], 'sample': None}
+        room_types[h.tipo]['count'] += 1
+        room_types[h.tipo]['rooms'].append(h)
+        if room_types[h.tipo]['sample'] is None:
+            room_types[h.tipo]['sample'] = h
+
     total_capacity_available = sum(h.capacidad for h in disponibles)
     if numero_huespedes and total_capacity_available < numero_huespedes:
         flash(f'Atención: La capacidad total de las habitaciones disponibles ({total_capacity_available} personas) es menor que la cantidad de huéspedes solicitada ({numero_huespedes} personas).')
@@ -198,31 +244,32 @@ def disponibilidad():
 
     return render_template(
         'disponibilidad.html',
-        habitaciones=disponibles,
+        room_types=room_types,
         checkin=checkin,
         checkout=checkout,
         nights=nights,
         numero_huespedes=numero_huespedes,
+        numero_habitaciones=numero_habitaciones,
         discount=discount
     )
 
 @app.route('/reservar', methods=['POST'])
 def reservar():
+    import json
     
     checkin = _parse_date(request.form.get('checkin'))
     checkout = _parse_date(request.form.get('checkout'))
     try:
         numero_huespedes = int(request.form.get('numero_huespedes', '0'))
+        numero_habitaciones = int(request.form.get('numero_habitaciones', '0'))
     except ValueError:
         numero_huespedes = 0
+        numero_habitaciones = 0
     try:
         monto_anticipo = float(request.form.get('monto_anticipo', '0'))
     except ValueError:
         monto_anticipo = 0.0
 
-    habitaciones_ids = request.form.getlist('habitaciones')
-
-    
     nombre = request.form.get('nombre')
     apellido1 = request.form.get('apellido1')
     apellido2 = request.form.get('apellido2')
@@ -230,49 +277,64 @@ def reservar():
     telefono = request.form.get('telefono')
     correo = request.form.get('correo_electronico')
 
-    
     if not checkin or not checkout or checkout <= checkin:
         flash('Rango de fechas inválido.')
         return redirect(url_for('index'))
-    if numero_huespedes < 1:
-        flash('Número de personas inválido.')
-        return redirect(url_for('index'))
-    if not habitaciones_ids:
-        flash('Debes seleccionar al menos una habitación.')
-        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
     if not (nombre and apellido1 and cedula and correo):
         flash('Por favor completa los datos obligatorios del huésped.')
-        return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
+        return redirect(url_for('index'))
 
     nights = (checkout - checkin).days
 
-    
-    
-    habitaciones_sel = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(habitaciones_ids)).all()
-    
-    # Calculate total guests and validate capacity per room
-    total_guests_calculated = 0
-    for hab in habitaciones_sel:
+    selected_rooms = []
+    room_index = 0
+    while True:
+        room_data_str = request.form.get(f'room_{room_index}')
+        if not room_data_str:
+            break
         try:
-            guests_in_room = int(request.form.get(f'huespedes_{hab.habitacion_id}', '0'))
-        except ValueError:
-            guests_in_room = 0
-            
-        if guests_in_room < 1:
-            flash(f'Debes indicar la cantidad de huéspedes para la habitación {hab.numero_habitacion}.')
-            return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
-            
-        if guests_in_room > hab.capacidad:
-            flash(f'La cantidad de huéspedes ({guests_in_room}) para la habitación {hab.numero_habitacion} excede su capacidad ({hab.capacidad}).')
-            return redirect(url_for('disponibilidad') + f"?checkin={checkin}&checkout={checkout}&numero_huespedes={numero_huespedes}")
-            
-        total_guests_calculated += guests_in_room
+            room_data = json.loads(room_data_str)
+            selected_rooms.append(room_data)
+        except:
+            pass
+        room_index += 1
 
-    # Update numero_huespedes with the actual sum from rooms
-    numero_huespedes = total_guests_calculated
+    if not selected_rooms:
+        flash('Debes seleccionar al menos una habitación.')
+        return redirect(url_for('index'))
 
+    # Validate that total occupancy matches requested guests
+    total_occupancy = sum(room['occupancy'] for room in selected_rooms)
+    if total_occupancy != numero_huespedes:
+        flash(f'Error: Ocupación inconsistente. Solicitaste {numero_huespedes} personas pero asignaste {total_occupancy}. Por favor, vuelve a seleccionar las habitaciones.')
+        return redirect(url_for('disponibilidad', 
+                               checkin=checkin, 
+                               checkout=checkout, 
+                               numero_huespedes=numero_huespedes,
+                               numero_habitaciones=len(selected_rooms)))
 
+    # Validate room availability at submission time
+    # Check that none of the selected rooms have overlapping reservations
+    overlapping_room_ids = db.session.query(Reservas_Habitaciones.habitacion_id) \
+        .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
+        .filter(and_(
+            Reservas.fecha_salida > checkin, 
+            Reservas.fecha_entrada < checkout,
+            Reservas.estado_reserva.in_(['Confirmada', 'Check-in', 'Check-out'])
+        )).all()
     
+    overlapping_ids = {row[0] for row in overlapping_room_ids}
+    
+    for room_data in selected_rooms:
+        if room_data['roomId'] in overlapping_ids:
+            habitacion = Habitaciones.query.get(room_data['roomId'])
+            flash(f'Lamentablemente, la habitación "{habitacion.tipo}" ya fue reservada mientras completabas el formulario. Por favor, inténtalo de nuevo.')
+            return redirect(url_for('disponibilidad', 
+                                   checkin=checkin, 
+                                   checkout=checkout, 
+                                   numero_huespedes=numero_huespedes,
+                                   numero_habitaciones=numero_habitaciones))
+
     huesped = Huespedes.query.filter((Huespedes.cedula == cedula) | (Huespedes.correo_electronico == correo)).first()
     if not huesped:
         huesped = Huespedes(
@@ -287,34 +349,54 @@ def reservar():
         db.session.add(huesped)
         db.session.flush()
 
+    total_selected_guests = sum(room['occupancy'] for room in selected_rooms)
+    
     reserva = Reservas(
         huesped_id=huesped.huesped_id,
         fecha_entrada=checkin,
         fecha_salida=checkout,
-        numero_huespedes=numero_huespedes,
+        numero_huespedes=total_selected_guests,
         estado_reserva='Confirmada',
         anticipo_pagado=(monto_anticipo > 0),
         monto_anticipo=monto_anticipo,
-        descuento_grupo=_discount_rate_for_group(numero_huespedes) > 0,
+        descuento_grupo=_discount_rate_for_group(total_selected_guests) > 0,
         fecha_creacion=datetime.utcnow()
     )
     db.session.add(reserva)
     db.session.flush()
 
     total_sin_desc = 0
-    habitaciones = habitaciones_sel
-    for hab in habitaciones:
-        subtotal = float(hab.precio_noche) * nights
+    room_info_list = []
+    
+    for room_data in selected_rooms:
+        habitacion = Habitaciones.query.get(room_data['roomId'])
+        if not habitacion:
+            db.session.rollback()
+            flash('Una o más habitaciones no fueron encontradas.')
+            return redirect(url_for('index'))
+        
+        subtotal = float(room_data['subtotal'])
         total_sin_desc += subtotal
+        
+        # Store room info without room number
+        room_info_list.append({
+            'tipo': habitacion.tipo,
+            'capacidad': habitacion.capacidad,
+            'precio_noche': float(habitacion.precio_noche),
+            'subtotal': subtotal,
+            'occupancy': room_data['occupancy']
+        })
+        
         db.session.add(Reservas_Habitaciones(
             reserva_id=reserva.reserva_id,
-            habitacion_id=hab.habitacion_id,
-            precio_por_noche=hab.precio_noche,
+            habitacion_id=habitacion.habitacion_id,
+            precio_por_noche=habitacion.precio_noche,
             noches=nights,
-            subtotal=subtotal
+            subtotal=subtotal,
+            ocupantes=room_data['occupancy']
         ))
 
-    rate = _discount_rate_for_group(numero_huespedes)
+    rate = _discount_rate_for_group(total_selected_guests)
     descuento = round(total_sin_desc * rate, 2)
     total_con_desc = round(total_sin_desc - descuento, 2)
 
@@ -324,7 +406,7 @@ def reservar():
             'reserva_confirmacion.html',
             reserva=reserva,
             huesped=huesped,
-            habitaciones=habitaciones,
+            room_info_list=room_info_list,
             nights=nights,
             total_sin_desc=total_sin_desc,
             descuento=descuento,
@@ -359,13 +441,11 @@ def mis_reservas():
     
     data = []
     for r in reservas:
-        items = Reservas_Habitaciones.query.filter_by(reserva_id=r.reserva_id).all()
-        hab_ids = [i.habitacion_id for i in items]
-        habs = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(hab_ids)).all() if hab_ids else []
+        room_types = _get_room_types_for_reservation(r.reserva_id)
         total_sin, desc, total, rate = _reservation_totals(r)
         data.append({
             'reserva': r,
-            'habitaciones': habs,
+            'room_types': room_types,
             'total_sin': total_sin,
             'descuento': desc,
             'total': total,
@@ -431,7 +511,75 @@ def gestion_logout():
 @app.route('/gestion')
 @login_required
 def gestion_dashboard():
-    return render_template('gestion_dashboard.html')
+    today = date.today()
+    
+    # Total rooms
+    total_rooms = Habitaciones.query.count()
+    
+    # Currently occupied rooms (Check-in or Check-out status)
+    occupied_rooms = db.session.query(Reservas_Habitaciones) \
+        .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
+        .filter(and_(
+            Reservas.estado_reserva.in_(['Check-in', 'Check-out']),
+            Reservas.fecha_entrada <= today,
+            Reservas.fecha_salida >= today
+        )).count()
+    
+    available_rooms = total_rooms - occupied_rooms
+    
+    # Check-ins today
+    checkins_today = Reservas.query.filter_by(
+        fecha_entrada=today,
+        estado_reserva='Confirmada'
+    ).count()
+    
+    # Check-outs today
+    checkouts_today = Reservas.query.filter_by(
+        fecha_salida=today
+    ).filter(Reservas.estado_reserva.in_(['Check-in', 'Check-out'])).count()
+    
+    # Revenue this month
+    current_month_start = date(today.year, today.month, 1)
+    
+    revenue_this_month = db.session.query(db.func.sum(Facturas.total_neto)) \
+        .filter(and_(
+            Facturas.fecha_emision >= current_month_start,
+            Facturas.estado_factura == 'Pagada'
+        )).scalar() or 0
+    
+    # Recent reservations
+    recent_reservations = Reservas.query \
+        .order_by(Reservas.fecha_creacion.desc()) \
+        .limit(5).all()
+    
+    recent_data = []
+    for r in recent_reservations:
+        huesped = Huespedes.query.get(r.huesped_id) if r.huesped_id else None
+        recent_data.append({
+            'reserva': r,
+            'huesped': huesped,
+            'nights': (r.fecha_salida - r.fecha_entrada).days
+        })
+    
+    # Reservations by status
+    status_counts = {}
+    for status in ['Confirmada', 'Check-in', 'Check-out', 'Cancelada']:
+        count = Reservas.query.filter_by(estado_reserva=status).count()
+        status_counts[status] = count
+    
+    return render_template(
+        'gestion_dashboard.html',
+        total_rooms=total_rooms,
+        occupied_rooms=occupied_rooms,
+        available_rooms=available_rooms,
+        occupancy_rate=round((occupied_rooms / total_rooms * 100) if total_rooms > 0 else 0, 1),
+        checkins_today=checkins_today,
+        checkouts_today=checkouts_today,
+        revenue_this_month=float(revenue_this_month),
+        recent_data=recent_data,
+        status_counts=status_counts,
+        today=today
+    )
 
 @app.route('/gestion/reservas')
 @login_required
@@ -564,23 +712,298 @@ def eliminar_habitacion(habitacion_id):
         flash(f'No se pudo eliminar la habitación (puede estar vinculada a reservas): {str(e)}')
     return redirect(url_for('gestion_habitaciones'))
 
+# ========== REPORTES ROUTES ==========
+
+@app.route('/gestion/reportes')
+@login_required
+@role_required('Administrador', 'Gerente')
+def gestion_reportes():
+    return render_template('reportes.html')
+
+@app.route('/gestion/reportes/generate', methods=['POST'])
+@login_required
+@role_required('Administrador', 'Gerente')
+def generar_reporte():
+    report_type = request.form.get('report_type')
+    fecha_inicio_str = request.form.get('fecha_inicio')
+    fecha_fin_str = request.form.get('fecha_fin')
+    formato = request.form.get('formato', 'csv')
+    
+    fecha_inicio = _parse_date(fecha_inicio_str)
+    fecha_fin = _parse_date(fecha_fin_str)
+    
+    if not fecha_inicio or not fecha_fin:
+        flash('Debes seleccionar fechas válidas.')
+        return redirect(url_for('gestion_reportes'))
+    
+    if fecha_fin < fecha_inicio:
+        flash('La fecha final debe ser posterior a la fecha inicial.')
+        return redirect(url_for('gestion_reportes'))
+    
+    if report_type == 'ocupacion':
+        return generar_reporte_ocupacion(fecha_inicio, fecha_fin, formato)
+    elif report_type == 'ingresos':
+        return generar_reporte_ingresos(fecha_inicio, fecha_fin, formato)
+    else:
+        flash('Tipo de reporte no válido.')
+        return redirect(url_for('gestion_reportes'))
+
+def generar_reporte_ocupacion(fecha_inicio, fecha_fin, formato):
+    """Genera reporte de ocupación de habitaciones"""
+    habitaciones = Habitaciones.query.all()
+    total_days = (fecha_fin - fecha_inicio).days + 1
+    
+    report_data = []
+    report_data.append({
+        'tipo': 'Tipo de Habitación',
+        'total_habitaciones': 'Total Habis',
+        'dias_ocupados': 'Días Ocupados',
+        'dias_disponibles': 'Días Disponibles',
+        'porcentaje_ocupacion': '% Ocupación'
+    })
+    
+    for hab_type in set(h.tipo for h in habitaciones):
+        rooms_of_type = [h for h in habitaciones if h.tipo == hab_type]
+        
+        # Count occupied days for this room type
+        ocupados = 0
+        for room in rooms_of_type:
+            room_reservations = db.session.query(Reservas_Habitaciones, Reservas) \
+                .join(Reservas, Reservas.reserva_id == Reservas_Habitaciones.reserva_id) \
+                .filter(and_(
+                    Reservas_Habitaciones.habitacion_id == room.habitacion_id,
+                    Reservas.fecha_entrada <= fecha_fin,
+                    Reservas.fecha_salida >= fecha_inicio,
+                    Reservas.estado_reserva.in_(['Confirmada', 'Check-in', 'Check-out'])
+                )).all()
+            
+            for res_hab, reserva in room_reservations:
+                res_start = max(reserva.fecha_entrada, fecha_inicio)
+                res_end = min(reserva.fecha_salida, fecha_fin)
+                ocupados += (res_end - res_start).days
+        
+        total_capacity_days = len(rooms_of_type) * total_days
+        disponibles = total_capacity_days - ocupados
+        porcentaje = round((ocupados / total_capacity_days * 100) if total_capacity_days > 0 else 0, 2)
+        
+        report_data.append({
+            'tipo': hab_type,
+            'total_habitaciones': len(rooms_of_type),
+            'dias_ocupados': ocupados,
+            'dias_disponibles': disponibles,
+            'porcentaje_ocupacion': f'{porcentaje}%'
+        })
+    
+    if formato == 'csv':
+        return exportar_csv_ocupacion(report_data, fecha_inicio, fecha_fin)
+    else:
+        return exportar_pdf_ocupacion(report_data, fecha_inicio, fecha_fin)
+
+def generar_reporte_ingresos(fecha_inicio, fecha_fin, formato):
+    """Genera reporte de ingresos por período"""
+    facturas = Facturas.query \
+        .filter(and_(
+            Facturas.fecha_emision >= datetime.combine(fecha_inicio, datetime.min.time()),
+            Facturas.fecha_emision <= datetime.combine(fecha_fin, datetime.max.time()),
+            Facturas.estado_factura == 'Pagada'
+        )).all()
+    
+    report_data = []
+    report_data.append({
+        'fecha': 'Fecha',
+        'reserva_id': 'Reserva ID',
+        'huesped': 'Huésped',
+        'total': 'Total'
+    })
+    
+    total_ingresos = 0
+    for factura in facturas:
+        reserva = Reservas.query.get(factura.reserva_id)
+        huesped = Huespedes.query.get(reserva.huesped_id) if reserva and reserva.huesped_id else None
+        
+        total_neto = float(factura.total_neto or 0)
+        total_ingresos += total_neto
+        
+        report_data.append({
+            'fecha': factura.fecha_emision.strftime('%d/%m/%Y'),
+            'reserva_id': factura.reserva_id,
+            'huesped': f"{huesped.nombre} {huesped.apellido1}" if huesped else 'N/A',
+            'total': f'${total_neto:.2f}'
+        })
+    
+    # Agregar total
+    report_data.append({
+        'fecha': 'TOTAL',
+        'reserva_id': '',
+        'huesped': '',
+        'total': f'${total_ingresos:.2f}'
+    })
+    
+    if formato == 'csv':
+        return exportar_csv_ingresos(report_data, fecha_inicio, fecha_fin)
+    else:
+        return exportar_pdf_ingresos(report_data, fecha_inicio, fecha_fin)
+
+def exportar_csv_ocupacion(data, fecha_inicio, fecha_fin):
+    """Exporta reporte de ocupación a CSV"""
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=['tipo', 'total_habitaciones', 'dias_ocupados', 'dias_disponibles', 'porcentaje_ocupacion'])
+    writer.writerows(data)
+    
+    response = send_file(
+        io.BytesIO(output.getvalue().encode('utf-8')),
+        mimetype='text/csv',
+        as_attachment=True,
+    )
+    filename = f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.csv'
+    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+def exportar_csv_ingresos(data, fecha_inicio, fecha_fin):
+    """Exporta reporte de ingresos a CSV"""
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=['fecha', 'reserva_id', 'huesped', 'total'])
+    writer.writerows(data)
+    
+    response = send_file(
+        io.BytesIO(output.getvalue().encode('utf-8')),
+        mimetype='text/csv',
+        as_attachment=True,
+    )
+    filename = f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.csv'
+    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+def exportar_pdf_ocupacion(data, fecha_inicio, fecha_fin):
+    """Exporta reporte de ocupación a PDF"""
+    if not REPORTLAB_AVAILABLE:
+        flash('ReportLab no está instalado. Usa formato CSV.')
+        return redirect(url_for('gestion_reportes'))
+    
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter)
+    elements = []
+    
+    # Título
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=16,
+        textColor=colors.HexColor('#1f77b4'),
+        spaceAfter=6,
+        alignment=TA_CENTER
+    )
+    elements.append(Paragraph(f'Reporte de Ocupación', title_style))
+    elements.append(Paragraph(f'Período: {fecha_inicio.strftime("%d/%m/%Y")} - {fecha_fin.strftime("%d/%m/%Y")}', styles['Normal']))
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Tabla - Skip header row (first element in data) and convert to strings
+    table_data = []
+    for i, d in enumerate(data):
+        if i == 0:
+            # Header row
+            table_data.append([str(d['tipo']), str(d['total_habitaciones']), str(d['dias_ocupados']), str(d['dias_disponibles']), str(d['porcentaje_ocupacion'])])
+        else:
+            # Data rows
+            table_data.append([str(d['tipo']), str(d['total_habitaciones']), str(d['dias_ocupados']), str(d['dias_disponibles']), str(d['porcentaje_ocupacion'])])
+    
+    table = Table(table_data, colWidths=[2*inch, 1.2*inch, 1.2*inch, 1.2*inch, 1.2*inch])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4472C4')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black)
+    ]))
+    elements.append(table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    response = send_file(
+        buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+    )
+    filename = f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+def exportar_pdf_ingresos(data, fecha_inicio, fecha_fin):
+    """Exporta reporte de ingresos a PDF"""
+    if not REPORTLAB_AVAILABLE:
+        flash('ReportLab no está instalado. Usa formato CSV.')
+        return redirect(url_for('gestion_reportes'))
+    
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter)
+    elements = []
+    
+    # Título
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=16,
+        textColor=colors.HexColor('#1f77b4'),
+        spaceAfter=6,
+        alignment=TA_CENTER
+    )
+    elements.append(Paragraph(f'Reporte de Ingresos', title_style))
+    elements.append(Paragraph(f'Período: {fecha_inicio.strftime("%d/%m/%Y")} - {fecha_fin.strftime("%d/%m/%Y")}', styles['Normal']))
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Tabla - Convert all values to strings
+    table_data = []
+    for d in data:
+        table_data.append([str(d['fecha']), str(d['reserva_id']), str(d['huesped']), str(d['total'])])
+    
+    table = Table(table_data, colWidths=[1.2*inch, 1*inch, 2.5*inch, 1.5*inch])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#70AD47')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -2), colors.beige),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#FFC7CE')),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black)
+    ]))
+    elements.append(table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    response = send_file(
+        buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+    )
+    filename = f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
 @app.route('/gestion/reservas/<int:reserva_id>')
 @login_required
 @role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_reserva_detalle(reserva_id):
     r = Reservas.query.get_or_404(reserva_id)
     huesped = Huespedes.query.get(r.huesped_id) if r.huesped_id else None
-    items = Reservas_Habitaciones.query.filter_by(reserva_id=r.reserva_id).all()
-    hab_ids = [i.habitacion_id for i in items]
-    habitaciones = Habitaciones.query.filter(Habitaciones.habitacion_id.in_(hab_ids)).all() if hab_ids else []
+    room_types = _get_room_types_for_reservation(r.reserva_id)
     total_sin, desc, total, rate = _reservation_totals(r)
     nights = (r.fecha_salida - r.fecha_entrada).days
     return render_template(
         'gestion_reserva_detalle.html',
         reserva=r,
         huesped=huesped,
-        habitaciones=habitaciones,
-        items=items,
+        room_types=room_types,
         nights=nights,
         total_sin_desc=total_sin,
         descuento=desc,
@@ -619,7 +1042,7 @@ def gestion_checkin_reserva(reserva_id):
     factura = Facturas.query.filter_by(reserva_id=reserva_id).first()
     if not factura:
         flash('Debe generar la factura antes de hacer check-in.')
-        return redirect(url_for('gestion_facturacion'))
+        return redirect(url_for('gestion_facturacion', reserva_id=reserva_id))
         
     if factura.saldo_pendiente > 0:
         flash(f'La reserva tiene un saldo pendiente de ${factura.saldo_pendiente}. Debe cancelarlo antes del check-in.')
@@ -639,13 +1062,30 @@ def gestion_checkin_reserva(reserva_id):
 @role_required('Administrador', 'Gerente', 'Recepcionista')
 def gestion_checkout_reserva(reserva_id):
     r = Reservas.query.get_or_404(reserva_id)
+    
     if r.estado_reserva == 'Cancelada':
         flash('No se puede hacer check-out de una reserva cancelada.')
         return redirect(url_for('gestion_reservas'))
+    
+    if r.estado_reserva != 'Check-in':
+        flash('El check-out solo puede realizarse después del check-in.')
+        return redirect(url_for('gestion_reservas'))
+    
+    # Check for invoice existence
+    factura = Facturas.query.filter_by(reserva_id=reserva_id).first()
+    if not factura:
+        flash('Debe generar la factura antes de hacer check-out.')
+        return redirect(url_for('gestion_facturacion'))
+    
+    # Verify full payment
+    if factura.saldo_pendiente > 0:
+        flash(f'La reserva tiene un saldo pendiente de ${factura.saldo_pendiente:.2f}. Debe cancelarlo antes del check-out.')
+        return redirect(url_for('ver_factura', factura_id=factura.factura_id))
+    
     try:
         r.estado_reserva = 'Check-out'
         db.session.commit()
-        flash('Check-out registrado.')
+        flash('Check-out registrado. El huésped ha dejado el hotel.')
     except Exception as e:
         db.session.rollback()
         flash(f'No se pudo registrar el check-out: {str(e)}')
@@ -663,8 +1103,16 @@ def gestion_consultas():
 def gestion_facturacion():
     reservas = []
     search_query = request.form.get('search_query', '').strip()
+    reserva_id_param = request.args.get('reserva_id')  # From check-in redirect
     
-    if request.method == 'POST' and search_query:
+    if reserva_id_param:
+        # Auto-load the reservation from check-in flow
+        try:
+            reserva = Reservas.query.get_or_404(int(reserva_id_param))
+            reservas = [reserva]
+        except:
+            pass
+    elif request.method == 'POST' and search_query:
         # Search by ID or Guest Name
         reservas = Reservas.query.join(Huespedes).filter(
             or_(
@@ -689,7 +1137,7 @@ def gestion_facturacion():
             'factura': factura
         })
 
-    return render_template('facturacion.html', reservas_data=data, search_query=search_query)
+    return render_template('facturacion.html', reservas_data=data, search_query=search_query, reserva_id_param=reserva_id_param)
 
 @app.route('/gestion/facturacion/generar/<int:reserva_id>', methods=['POST'])
 @login_required
@@ -750,7 +1198,7 @@ def ver_factura(factura_id):
     for i in items:
         hab = Habitaciones.query.get(i.habitacion_id)
         detalles.append({
-            'descripcion': f"Hospedaje Hab. {hab.numero_habitacion} ({hab.tipo})",
+            'descripcion': f"Hospedaje - {hab.tipo} ({i.noches} noche{'s' if i.noches != 1 else ''})",
             'cantidad': i.noches,
             'precio_unitario': i.precio_por_noche,
             'total': i.subtotal
@@ -787,8 +1235,6 @@ def registrar_pago(factura_id):
         )
         db.session.add(nuevo_pago)
         
-        db.session.add(nuevo_pago)
-        
         factura.saldo_pendiente -= monto
         if factura.saldo_pendiente <= 0:
             factura.saldo_pendiente = 0
@@ -801,12 +1247,6 @@ def registrar_pago(factura_id):
         flash(f'Error al registrar pago: {str(e)}')
         
     return redirect(url_for('ver_factura', factura_id=factura_id))
-
-@app.route('/gestion/reportes')
-@login_required
-@role_required('Administrador', 'Gerente')
-def gestion_reportes():
-    return render_template('reportes.html')
 
 @app.route('/gestion/usuarios')
 @login_required
