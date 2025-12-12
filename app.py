@@ -854,9 +854,8 @@ def exportar_csv_ocupacion(data, fecha_inicio, fecha_fin):
         io.BytesIO(output.getvalue().encode('utf-8')),
         mimetype='text/csv',
         as_attachment=True,
+        download_name=f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.csv'
     )
-    filename = f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.csv'
-    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 def exportar_csv_ingresos(data, fecha_inicio, fecha_fin):
@@ -869,9 +868,8 @@ def exportar_csv_ingresos(data, fecha_inicio, fecha_fin):
         io.BytesIO(output.getvalue().encode('utf-8')),
         mimetype='text/csv',
         as_attachment=True,
+        download_name=f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.csv'
     )
-    filename = f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.csv'
-    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 def exportar_pdf_ocupacion(data, fecha_inicio, fecha_fin):
@@ -928,9 +926,8 @@ def exportar_pdf_ocupacion(data, fecha_inicio, fecha_fin):
         buffer,
         mimetype='application/pdf',
         as_attachment=True,
+        download_name=f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.pdf'
     )
-    filename = f'reporte_ocupacion_{fecha_inicio}_{fecha_fin}.pdf'
-    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 def exportar_pdf_ingresos(data, fecha_inicio, fecha_fin):
@@ -985,9 +982,8 @@ def exportar_pdf_ingresos(data, fecha_inicio, fecha_fin):
         buffer,
         mimetype='application/pdf',
         as_attachment=True,
+        download_name=f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.pdf'
     )
-    filename = f'reporte_ingresos_{fecha_inicio}_{fecha_fin}.pdf'
-    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 @app.route('/gestion/reservas/<int:reserva_id>')
